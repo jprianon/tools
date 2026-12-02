@@ -1,0 +1,14 @@
+services:
+  foot-du-matin:
+    build: .
+    container_name: foot-du-matin
+    ports:
+      - "8080:8080"
+    volumes:
+      - foot-data:/data
+    environment:
+      - REFRESH_MINUTES=60
+    restart: unless-stopped
+
+volumes:
+  foot-data:

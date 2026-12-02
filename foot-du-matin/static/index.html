@@ -1,0 +1,359 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="theme-color" content="#0b0d10">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Foot du matin</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;900&family=Inter:wght@400;500;600&display=swap">
+<style>
+/* Plein écran, fil vertical à défilement magnétique (une vidéo par écran), lecteur YouTube intégré, rail d'actions à droite. */
+:root {
+  --night: #0b0d10;
+  --panel: rgba(16, 19, 24, 0.72);
+  --fg: #f4f5f2;
+  --muted: #a9b0b8;
+  --floodlight: #ffd84a;
+  --heart: #ff3b5c;
+  --yt: #ff0033;
+  --line: rgba(255, 255, 255, 0.14);
+  --display: "Archivo", "Arial Narrow", system-ui, sans-serif;
+  --body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { background: var(--night); color: var(--fg); font-family: var(--body); overflow: hidden; -webkit-tap-highlight-color: transparent; }
+a { color: inherit; }
+button { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--floodlight); outline-offset: 2px; }
+
+.app { position: relative; height: 100%; max-width: 560px; margin: 0 auto; }
+
+.top {
+  position: absolute; z-index: 5; inset: 0 0 auto 0;
+  padding: calc(10px + env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) 18px max(16px, env(safe-area-inset-left, 0px));
+  background: linear-gradient(to bottom, rgba(11,13,16,.92), rgba(11,13,16,.55) 70%, transparent);
+  display: grid; gap: 10px;
+}
+.brand { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.brand h1 { margin: 0; white-space: nowrap; font-family: var(--display); font-weight: 900; font-size: 1.35rem; letter-spacing: -0.01em; text-transform: uppercase; }
+.brand h1 span { color: var(--floodlight); }
+.edition { font-size: .78rem; color: var(--muted); text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.days { display: flex; gap: 18px; font-family: var(--display); font-weight: 700; font-size: .95rem; overflow-x: auto; scrollbar-width: none; }
+.days button { flex: none; background: none; border: 0; padding: 2px 0 6px; color: var(--muted); cursor: pointer; border-bottom: 2px solid transparent; }
+.days button[aria-pressed="true"] { color: var(--fg); border-bottom-color: var(--fg); }
+.chips { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin: 0 calc(-1 * max(16px, env(safe-area-inset-left, 0px))); padding: 0 max(16px, env(safe-area-inset-left, 0px)); }
+.chips::-webkit-scrollbar, .days::-webkit-scrollbar { display: none; }
+.chip { flex: none; border: 1px solid var(--line); background: var(--panel); border-radius: 999px; padding: 6px 12px; font-size: .8rem; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.chip[aria-pressed="true"] { background: var(--fg); color: var(--night); border-color: var(--fg); }
+.chip .n { opacity: .6; margin-left: 4px; font-variant-numeric: tabular-nums; }
+
+.feed { height: 100%; overflow-y: auto; scroll-snap-type: y mandatory; overscroll-behavior: contain; scrollbar-width: none; }
+.feed::-webkit-scrollbar { display: none; }
+.slide { position: relative; height: 100%; scroll-snap-align: start; scroll-snap-stop: always; overflow: hidden; display: grid; place-items: center; }
+.slide .bg { position: absolute; inset: -40px; background-size: cover; background-position: center; filter: blur(34px) saturate(1.3) brightness(.45); transform: scale(1.1); }
+.slide .shade { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(to top, rgba(0,0,0,.88) 0%, rgba(0,0,0,.25) 40%, rgba(0,0,0,0) 60%, rgba(0,0,0,.5) 100%); }
+
+.player { position: relative; z-index: 3; align-self: start; width: 100%; aspect-ratio: 16/9; margin-top: calc(124px + env(safe-area-inset-top, 0px)); background: #000; box-shadow: 0 20px 60px rgba(0,0,0,.6); }
+.player iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: #000; }
+.poster { position: absolute; inset: 0; border: 0; padding: 0; background: #000; cursor: pointer; display: block; width: 100%; }
+.poster img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.play { position: absolute; left: 50%; top: 50%; width: 76px; height: 54px; transform: translate(-50%,-50%); border-radius: 16px; background: var(--yt); display: grid; place-items: center; box-shadow: 0 6px 24px rgba(0,0,0,.45); transition: transform .15s ease; }
+.poster:hover .play { transform: translate(-50%,-50%) scale(1.08); }
+.play svg { width: 26px; height: 26px; fill: #fff; margin-left: 4px; }
+
+.info { position: absolute; z-index: 2; left: 0; right: 76px; bottom: 0; padding: 0 0 calc(22px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); display: grid; gap: 8px; min-width: 0; }
+.meta { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.league { font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; background: var(--floodlight); color: #14120a; padding: 3px 8px; border-radius: 4px; }
+.lang { font-size: .72rem; font-weight: 700; letter-spacing: .06em; border: 1px solid var(--line); padding: 2px 6px; border-radius: 4px; color: var(--muted); }
+.new { font-size: .72rem; font-weight: 700; color: var(--floodlight); }
+.score { font-family: var(--display); font-weight: 900; font-size: 2.6rem; line-height: 1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.title { margin: 0; font-size: 1rem; font-weight: 600; line-height: 1.35; text-wrap: balance; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.channel { font-size: .85rem; color: var(--muted); }
+.channel b { color: var(--fg); font-weight: 600; }
+
+.rail { position: absolute; z-index: 4; right: max(10px, env(safe-area-inset-right, 0px)); bottom: calc(26px + env(safe-area-inset-bottom, 0px)); display: grid; gap: 12px; justify-items: center; }
+.act { display: grid; justify-items: center; gap: 4px; background: none; border: 0; cursor: pointer; text-decoration: none; font-size: .72rem; font-weight: 600; }
+.act .ic { width: 44px; height: 44px; border-radius: 50%; background: rgba(255,255,255,.12); display: grid; place-items: center; backdrop-filter: blur(6px); transition: transform .15s ease; }
+.act:active .ic { transform: scale(.9); }
+.act svg { width: 24px; height: 24px; fill: var(--fg); }
+.act.like[aria-pressed="true"] svg { fill: var(--heart); }
+.act.like[aria-pressed="true"] .ic { animation: pop .35s ease; }
+.act.sound[aria-pressed="false"] .ic { background: var(--floodlight); }
+.act.sound[aria-pressed="false"] svg { fill: #14120a; }
+@keyframes pop { 50% { transform: scale(1.25); } }
+
+.nav { position: absolute; z-index: 6; bottom: 50%; display: none; flex-direction: column; gap: 8px; }
+@media (min-width: 900px) and (hover: hover) { .nav { display: flex; left: -64px; } }
+.nav button { width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--line); background: var(--panel); cursor: pointer; font-size: 1.1rem; }
+
+.state { height: 100%; display: grid; place-items: center; text-align: center; padding: 120px 24px 40px; }
+.state h2 { font-family: var(--display); font-weight: 900; font-size: 1.6rem; margin: 0 0 8px; text-transform: uppercase; }
+.state p { color: var(--muted); max-width: 34ch; margin: 0 auto; line-height: 1.5; }
+.ball { width: 44px; height: 44px; margin: 0 auto 18px; border-radius: 50%; border: 3px solid var(--fg); border-top-color: var(--floodlight); animation: spin 0.9s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.toast { position: absolute; z-index: 9; left: 50%; bottom: 90px; transform: translateX(-50%); background: var(--fg); color: var(--night); padding: 8px 14px; border-radius: 999px; font-weight: 600; font-size: .85rem; white-space: nowrap; }
+[hidden] { display: none !important; }
+@media (prefers-reduced-motion: reduce) { .ball, .act.like[aria-pressed="true"] .ic { animation: none; } }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <div class="brand">
+      <h1>Foot <span>du matin</span></h1>
+      <div class="edition" id="edition"></div>
+    </div>
+    <div class="days" id="days" role="group" aria-label="Choisir la soirée"></div>
+    <div class="chips" id="chips" role="group" aria-label="Filtrer par compétition"></div>
+  </header>
+  <div class="nav">
+    <button id="prev" type="button" aria-label="Vidéo précédente">↑</button>
+    <button id="next" type="button" aria-label="Vidéo suivante">↓</button>
+  </div>
+  <main class="feed" id="feed" tabindex="0" aria-label="Résumés des matchs"></main>
+  <div class="toast" id="toast" hidden></div>
+</div>
+
+<script>
+const LEAGUE_ORDER = ["Ligue 1","Ligue des champions","Europa League","Conference League","Coupe de France","Premier League","Liga","Serie A","Bundesliga","Sélections","Coppa Italia","FA Cup","Copa del Rey","Coupe d'Allemagne","EFL","Ligue 2","Foot"];
+const $ = (id) => document.getElementById(id);
+const feed = $("feed");
+let data = { days: {} }, days = [], currentDay = null, league = "Tout", all = [];
+
+const store = {
+  get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
+};
+const liked = new Set(store.get("fdm-liked", []));
+const seenBefore = new Set(store.get("fdm-seen", []));
+const seenNow = new Set(seenBefore);
+let soundOn = false; // les navigateurs bloquent la lecture automatique avec le son : on démarre en muet
+
+const ICON = {
+  play: '<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>',
+  heart: '<svg viewBox="0 0 24 24"><path d="M12 21s-7.5-4.6-10-9.3C.4 8.4 2.3 4.5 6 4.5c2.1 0 3.4 1.2 4 2.2.6-1 1.9-2.2 4-2.2 3.7 0 5.6 3.9 4 7.2C19.5 16.4 12 21 12 21z"/></svg>',
+  yt: '<svg viewBox="0 0 24 24"><path d="M23 7.2a3 3 0 0 0-2.1-2.1C19 4.6 12 4.6 12 4.6s-7 0-8.9.5A3 3 0 0 0 1 7.2 31 31 0 0 0 .5 12a31 31 0 0 0 .5 4.8 3 3 0 0 0 2.1 2.1c1.9.5 8.9.5 8.9.5s7 0 8.9-.5a3 3 0 0 0 2.1-2.1 31 31 0 0 0 .5-4.8 31 31 0 0 0-.5-4.8zM9.7 15.1V8.9l5.8 3.1-5.8 3.1z"/></svg>',
+  on: '<svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z"/></svg>',
+  off: '<svg viewBox="0 0 24 24"><path d="M16.5 12A4.5 4.5 0 0 0 14 8v2.2l2.5 2.5V12zM19 12c0 .9-.2 1.8-.5 2.6l1.5 1.5A9 9 0 0 0 14 3.2v2.1A7 7 0 0 1 19 12zM4.3 3 3 4.3 7.7 9H3v6h4l5 5v-6.7l4.3 4.3c-.7.5-1.4.9-2.3 1.2v2.1a9 9 0 0 0 3.7-1.8l2 2 1.3-1.3L4.3 3zM12 4 9.9 6.1 12 8.2V4z"/></svg>',
+  share: '<svg viewBox="0 0 24 24"><path d="M14 4l8 7.5-8 7.5v-4.6C8.5 14.4 4.8 16.3 2 20c1-5.6 4.3-10.8 12-11.6V4z"/></svg>',
+};
+
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+const validId = (id) => typeof id === "string" && /^[\w-]{6,20}$/.test(id);
+const ytUrl = (id) => "https://www.youtube.com/watch?v=" + id;
+const thumb = (id) => `https://i.ytimg.com/vi/${id}/hqdefault.jpg`;
+function fmtViews(n) { n = +n || 0; if (n >= 1e6) return (n/1e6).toFixed(1).replace(".", ",") + " M"; if (n >= 1e3) return Math.round(n/1e3) + " k"; return String(n); }
+function fmtDay(d, opts) { return new Date(d + "T12:00:00").toLocaleDateString("fr-FR", opts); }
+function dayLabel(d, i) {
+  const y = new Date(); y.setDate(y.getDate() - 1);
+  const yd = y.toLocaleDateString("sv-SE");
+  if (d === yd) return "Hier soir";
+  if (d === new Date().toLocaleDateString("sv-SE")) return "Ce soir";
+  return fmtDay(d, { weekday: "short", day: "numeric" });
+}
+function since(iso) {
+  const h = Math.round((Date.now() - new Date(iso)) / 36e5);
+  return h < 1 ? "à l'instant" : h < 24 ? `il y a ${h} h` : `il y a ${Math.round(h/24)} j`;
+}
+function toast(msg) { const t = $("toast"); t.textContent = msg; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => t.hidden = true, 1600); }
+
+function state(title, text, spinner) {
+  stopPlayer();
+  feed.replaceChildren();
+  const s = el("section", "slide"), w = el("div", "state"), inner = el("div");
+  if (spinner) inner.append(el("div", "ball"));
+  inner.append(el("h2", null, title), el("p", null, text));
+  w.append(inner); s.append(w); feed.append(s);
+}
+
+function renderDays() {
+  const box = $("days"); box.replaceChildren();
+  days.forEach((d, i) => {
+    const b = el("button", null, dayLabel(d, i));
+    b.type = "button"; b.setAttribute("aria-pressed", String(d === currentDay));
+    b.onclick = () => { if (d !== currentDay) { currentDay = d; league = "Tout"; showDay(); } };
+    box.append(b);
+  });
+}
+
+function renderChips() {
+  const counts = {};
+  all.forEach(v => counts[v.league] = (counts[v.league] || 0) + 1);
+  const names = ["Tout", ...Object.keys(counts).sort((a, b) => LEAGUE_ORDER.indexOf(a) - LEAGUE_ORDER.indexOf(b))];
+  const box = $("chips"); box.replaceChildren();
+  names.forEach(n => {
+    const b = el("button", "chip", n); b.type = "button";
+    b.append(el("span", "n", String(n === "Tout" ? all.length : counts[n])));
+    b.setAttribute("aria-pressed", String(n === league));
+    b.onclick = () => { league = n; renderChips(); renderFeed(); };
+    box.append(b);
+  });
+}
+
+/* ---------- Lecteur YouTube intégré : un seul iframe à la fois, sur la vidéo à l'écran ---------- */
+let active = null; // { slide, iframe }
+function ytCommand(func, args = []) {
+  active?.iframe?.contentWindow?.postMessage(JSON.stringify({ event: "command", func, args }), "*");
+}
+function startPlayer(slide) {
+  if (active?.slide === slide) return;
+  stopPlayer();
+  const id = slide.dataset.id, box = slide.querySelector(".player");
+  const f = document.createElement("iframe");
+  const params = new URLSearchParams({ autoplay: "1", mute: soundOn ? "0" : "1", playsinline: "1", rel: "0", modestbranding: "1", enablejsapi: "1", origin: location.origin });
+  f.src = `https://www.youtube-nocookie.com/embed/${id}?${params}`;
+  f.allow = "autoplay; encrypted-media; picture-in-picture; fullscreen";
+  f.allowFullscreen = true;
+  f.title = slide.querySelector(".title")?.textContent || "Résumé";
+  box.querySelector(".poster").hidden = true;
+  box.append(f);
+  active = { slide, iframe: f };
+}
+function stopPlayer() {
+  if (!active) return;
+  active.iframe.remove();
+  const p = active.slide.querySelector(".poster"); if (p) p.hidden = false;
+  active = null;
+}
+function setSound(on) {
+  soundOn = on;
+  ytCommand(on ? "unMute" : "mute");
+  if (on) ytCommand("setVolume", [100]);
+  document.querySelectorAll(".act.sound").forEach(b => {
+    b.setAttribute("aria-pressed", String(on));
+    b.querySelector(".ic").innerHTML = on ? ICON.on : ICON.off;
+    b.querySelector(".lbl").textContent = on ? "Son" : "Muet";
+  });
+}
+
+function slideFor(v) {
+  const s = el("section", "slide"); s.dataset.id = v.id;
+  const bg = el("div", "bg"); bg.style.backgroundImage = `url("${thumb(v.id)}")`;
+  s.append(bg, el("div", "shade"));
+
+  const player = el("div", "player");
+  const poster = el("button", "poster"); poster.type = "button"; poster.setAttribute("aria-label", "Lire : " + v.title);
+  const img = el("img"); img.src = thumb(v.id); img.alt = ""; img.loading = "lazy";
+  const p = el("span", "play"); p.innerHTML = ICON.play;
+  poster.append(img, p);
+  poster.onclick = () => { setSound(true); startPlayer(s); };
+  player.append(poster);
+  s.append(player);
+
+  const info = el("div", "info"), meta = el("div", "meta");
+  meta.append(el("span", "league", v.league || "Foot"), el("span", "lang", v.lang === "fr" ? "VF" : "VO"));
+  if (!seenBefore.has(v.id)) meta.append(el("span", "new", "● Nouveau"));
+  info.append(meta);
+  if (v.score) info.append(el("div", "score", v.score.replace("-", " – ")));
+  info.append(el("h2", "title", v.title));
+  const ch = el("div", "channel"); ch.append(el("b", null, v.channel), document.createTextNode(` · ${since(v.published)} · ${fmtViews(v.views)} vues`));
+  info.append(ch);
+  s.append(info);
+
+  const rail = el("div", "rail");
+  const sound = el("button", "act sound"); sound.type = "button"; sound.setAttribute("aria-label", "Activer ou couper le son");
+  sound.setAttribute("aria-pressed", String(soundOn));
+  const sIc = el("span", "ic"); sIc.innerHTML = soundOn ? ICON.on : ICON.off;
+  sound.append(sIc, el("span", "lbl", soundOn ? "Son" : "Muet"));
+  sound.onclick = () => { setSound(!soundOn); if (active?.slide !== s) startPlayer(s); };
+
+  const like = el("button", "act like"); like.type = "button"; like.setAttribute("aria-label", "J'aime");
+  const likeIc = el("span", "ic"); likeIc.innerHTML = ICON.heart;
+  const likeTxt = el("span", null, liked.has(v.id) ? "Aimé" : "J'aime");
+  like.append(likeIc, likeTxt); like.setAttribute("aria-pressed", String(liked.has(v.id)));
+  like.onclick = () => toggleLike(v.id, like, likeTxt);
+  s.addEventListener("dblclick", (e) => { if (!e.target.closest("a,button,.player") && !liked.has(v.id)) toggleLike(v.id, like, likeTxt); });
+
+  const yt = el("a", "act"); yt.href = ytUrl(v.id); yt.target = "_blank"; yt.rel = "noopener";
+  const ytIc = el("span", "ic"); ytIc.innerHTML = ICON.yt; yt.append(ytIc, el("span", null, "YouTube"));
+
+  const share = el("button", "act"); share.type = "button";
+  const shIc = el("span", "ic"); shIc.innerHTML = ICON.share; share.append(shIc, el("span", null, "Partager"));
+  share.onclick = async () => {
+    const url = ytUrl(v.id);
+    try { if (navigator.share) { await navigator.share({ title: v.title, url }); return; } } catch { return; }
+    try { await navigator.clipboard.writeText(url); toast("Lien copié"); } catch { toast(url); }
+  };
+  rail.append(sound, like, yt, share);
+  s.append(rail);
+  return s;
+}
+
+function toggleLike(id, btn, txt) {
+  liked.has(id) ? liked.delete(id) : liked.add(id);
+  const on = liked.has(id);
+  btn.setAttribute("aria-pressed", String(on)); txt.textContent = on ? "Aimé" : "J'aime";
+  store.set("fdm-liked", [...liked].slice(-500));
+}
+
+let observer;
+function renderFeed() {
+  stopPlayer();
+  const items = all.filter(v => league === "Tout" || v.league === league);
+  feed.replaceChildren();
+  if (!items.length) { state("Rien ici", "Aucun résumé pour ce filtre."); return; }
+  items.forEach(v => feed.append(slideFor(v)));
+  const end = el("section", "slide"), w = el("div", "state"), inner = el("div");
+  inner.append(el("h2", null, "C'est tout pour ce matin"), el("p", null, "Les nouveaux résumés arrivent tout seuls dans la nuit. Bonne journée !"));
+  w.append(inner); end.append(w); feed.append(end);
+  feed.scrollTo({ top: 0 });
+
+  observer?.disconnect();
+  observer = new IntersectionObserver((entries) => {
+    entries.forEach(e => {
+      const id = e.target.dataset.id;
+      if (!id) { if (e.isIntersecting) stopPlayer(); return; }
+      if (e.isIntersecting) {
+        startPlayer(e.target);
+        if (!seenNow.has(id)) { seenNow.add(id); store.set("fdm-seen", [...seenNow].slice(-1000)); }
+      } else if (active?.slide === e.target) stopPlayer();
+    });
+  }, { root: feed, threshold: 0.6 });
+  [...feed.children].forEach(c => observer.observe(c));
+}
+
+function showDay() {
+  renderDays();
+  all = (data.days[currentDay] || []).filter(v => validId(v.id));
+  $("edition").textContent = currentDay ? "Soirée du " + fmtDay(currentDay, { weekday: "long", day: "numeric", month: "long" }) : "";
+  if (!all.length) { $("chips").replaceChildren(); state("Pas encore de résumés", "Les résumés arrivent dès que les chaînes les publient."); return; }
+  renderChips(); renderFeed(); feed.focus({ preventScroll: true });
+}
+
+function step(dir) { feed.scrollBy({ top: dir * feed.clientHeight, behavior: "smooth" }); }
+$("prev").onclick = () => step(-1);
+$("next").onclick = () => step(1);
+document.addEventListener("keydown", (e) => {
+  if (e.key === "ArrowDown" || e.key === "j") { e.preventDefault(); step(1); }
+  if (e.key === "ArrowUp" || e.key === "k") { e.preventDefault(); step(-1); }
+  if (e.key === "m") setSound(!soundOn);
+});
+document.addEventListener("visibilitychange", () => { if (document.hidden) ytCommand("pauseVideo"); });
+
+async function load() {
+  state("Coup d'envoi", "On récupère les résumés des matchs…", true);
+  try {
+    const r = await fetch("data.json", { cache: "no-store" });
+    data = await r.json();
+    days = Object.keys(data.days || {}).sort().reverse();
+    if (!days.length) { state("Premier match bientôt", "Le serveur cherche les résumés. Recharge la page dans une minute."); return; }
+    currentDay = days[0];
+    showDay();
+  } catch {
+    state("Hors jeu", "Impossible de joindre le serveur. Vérifie que le conteneur Docker tourne.");
+  }
+}
+load();
+</script>
+</body>
+</html>
