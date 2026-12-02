@@ -1,12 +1,29 @@
 # Foot du matin
 
-Un fil vertical à la TikTok des résumés de foot de la veille. Les vidéos se lisent directement dans l'app (lecteur YouTube intégré).
+Une appli foot perso (PWA) :
 
-Le conteneur va chercher tout seul, toutes les heures, les résumés publiés sur les chaînes YouTube officielles (Ligue 1, beIN SPORTS, CANAL+, Premier League, LaLiga, Serie A, UEFA, CBS Sports Golazo, Sky Sports, DAZN, TNT Sports). Il garde les 7 dernières soirées. Aucune clé API n'est nécessaire.
+- **Accueil** : les résultats de la veille (Ligue 1, Premier League, LaLiga, Serie A, Bundesliga, coupes d'Europe, Ligue 2, Coupe de France), avec les résumés vidéo en tête. Un appui sur ▶ lance le résumé YouTube **dans l'appli**. On peut changer de jour (J-7 à J+3) et filtrer par compétition. Les scores en direct se rafraîchissent toutes les minutes.
+- **Fiche match** : score, buteurs, résumé vidéo (avec les autres versions FR/EN), faits de match, stats et compos.
+- **Classements** des championnats et de la Ligue des champions, avec les zones (C1, relégation…).
+- **Fil résumés** : l'ancien fil vertical à la TikTok (`/fil.html`).
+
+Les scores, classements et fiches viennent de l'API publique d'ESPN. Les résumés sont récupérés toutes les heures sur les chaînes YouTube officielles (Ligue 1, beIN SPORTS, CANAL+, Premier League, LaLiga, Serie A, UEFA…) puis reliés automatiquement au bon match (noms des deux équipes + score). Aucune clé API n'est nécessaire. Les journées sont découpées à l'heure de Paris, et les horaires sont affichés à l'heure de ton téléphone.
+
+## Sans Docker (Mac)
+
+```bash
+cd ~
+git clone -b claude/practical-ritchie-tsl81g https://github.com/jprianon/tools.git
+cd tools/foot-du-matin
+mkdir -p data
+DATA_FILE=$PWD/data/data.json python3 server.py
+```
+
+Python 3.9 ou plus récent, rien à installer.
 
 ## Lancer
 
-Il faut [Docker Desktop](https://www.docker.com/products/docker-desktop/).
+Il faut Docker ([OrbStack](https://orbstack.dev) ou Docker Desktop sur Mac).
 
 ```bash
 git clone -b claude/practical-ritchie-tsl81g https://github.com/jprianon/tools.git
@@ -36,9 +53,13 @@ docker compose up -d --build    # mettre à jour après un git pull
 - Fréquence de récupération : `REFRESH_MINUTES` dans `docker-compose.yml` (60 par défaut).
 - Port : change `"8080:8080"` en `"3000:8080"` pour utiliser le port 3000.
 - Chaînes suivies : liste `CHANNELS` dans `fetch_highlights.py`.
+- Compétitions suivies : liste `LEAGUES` dans `football.py` (codes ESPN, ex. `ger.2`, `ned.1`, `por.1`).
+- Surnoms d'équipes pour relier les vidéos : `ALIASES` dans `football.py`.
 
 ## Limites
 
 - Le son démarre coupé (les navigateurs bloquent la lecture automatique avec le son). Un tap sur « Muet » ou sur la vidéo l'active pour toute la session.
 - Quelques chaînes interdisent la lecture hors de YouTube sur certaines vidéos. Le bouton YouTube les ouvre alors dans l'app YouTube.
 - La compétition est devinée à partir du titre et peut parfois être fausse.
+- Scores et classements dépendent de l'API non officielle d'ESPN : si elle change, l'accueil affiche une erreur avec un bouton « Réessayer », et le fil résumés continue de marcher.
+- Un résumé n'est relié à un match que si son titre cite les deux équipes. Sinon la fiche propose « Chercher sur YouTube ».
