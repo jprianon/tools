@@ -31,7 +31,7 @@ cd tools/foot-du-matin
 docker compose up -d --build
 ```
 
-Ouvre ensuite http://localhost:8089. La première récupération prend quelques secondes.
+Ouvre ensuite http://localhost:8095. La première récupération prend quelques secondes.
 
 Le conteneur redémarre tout seul avec Docker (`restart: unless-stopped`).
 
@@ -69,11 +69,11 @@ docker compose -f docker-compose.vps.yml up -d --build
 
 **Voir ce qui se passe** : `docker compose -f docker-compose.vps.yml logs -f`
 
-Si tu as déjà un proxy (Nginx, Traefik…) sur le VPS, n'utilise pas ce fichier : lance `docker compose up -d --build` (port 8089) et fais pointer ton proxy vers `http://127.0.0.1:8089`.
+Si tu as déjà un proxy (Nginx, Traefik…) sur le VPS, n'utilise pas ce fichier : lance `docker compose up -d --build` (port 8095) et fais pointer ton proxy vers `http://127.0.0.1:8095`.
 
 ## Sur ton téléphone (en local)
 
-Si ton téléphone est sur le même Wi-Fi que l'ordi, ouvre `http://<IP-de-ton-ordi>:8089`, puis « Ajouter à l'écran d'accueil ». L'app s'ouvre alors en plein écran comme une vraie app.
+Si ton téléphone est sur le même Wi-Fi que l'ordi, ouvre `http://<IP-de-ton-ordi>:8095`, puis « Ajouter à l'écran d'accueil ». L'app s'ouvre alors en plein écran comme une vraie app.
 
 ## Commandes utiles
 
@@ -87,7 +87,7 @@ docker compose up -d --build    # mettre à jour après un git pull
 ## Réglages
 
 - Fréquence de récupération : `REFRESH_MINUTES` dans `docker-compose.yml` (60 par défaut).
-- Port : change `"8089:8089"` en `"3000:8089"` pour utiliser le port 3000.
+- Port : change `"8095:8089"` en `"3000:8089"` pour utiliser le port 3000.
 - Chaînes suivies : liste `CHANNELS` dans `fetch_highlights.py`.
 - Compétitions suivies : liste `LEAGUES` dans `football.py` (codes ESPN, ex. `ger.2`, `ned.1`, `por.1`).
 - Surnoms d'équipes pour relier les vidéos : `ALIASES` dans `football.py`.
