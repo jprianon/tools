@@ -12,7 +12,7 @@ from datetime import datetime, timedelta, timezone
 import fetch_highlights
 import football
 
-PORT = int(os.environ.get("PORT", "8080"))
+PORT = int(os.environ.get("PORT", "8089"))
 DATA = os.environ.get("DATA_FILE", "/data/data.json")
 REFRESH_MINUTES = int(os.environ.get("REFRESH_MINUTES", "60"))
 STATIC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")

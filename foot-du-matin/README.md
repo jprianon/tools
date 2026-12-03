@@ -31,13 +31,13 @@ cd tools/foot-du-matin
 docker compose up -d --build
 ```
 
-Ouvre ensuite http://localhost:8080. La première récupération prend quelques secondes.
+Ouvre ensuite http://localhost:8089. La première récupération prend quelques secondes.
 
 Le conteneur redémarre tout seul avec Docker (`restart: unless-stopped`).
 
 ## Sur ton téléphone
 
-Si ton téléphone est sur le même Wi-Fi que l'ordi, ouvre `http://<IP-de-ton-ordi>:8080`, puis « Ajouter à l'écran d'accueil ». L'app s'ouvre alors en plein écran comme une vraie app.
+Si ton téléphone est sur le même Wi-Fi que l'ordi, ouvre `http://<IP-de-ton-ordi>:8089`, puis « Ajouter à l'écran d'accueil ». L'app s'ouvre alors en plein écran comme une vraie app.
 
 ## Commandes utiles
 
@@ -51,7 +51,7 @@ docker compose up -d --build    # mettre à jour après un git pull
 ## Réglages
 
 - Fréquence de récupération : `REFRESH_MINUTES` dans `docker-compose.yml` (60 par défaut).
-- Port : change `"8080:8080"` en `"3000:8080"` pour utiliser le port 3000.
+- Port : change `"8089:8089"` en `"3000:8089"` pour utiliser le port 3000.
 - Chaînes suivies : liste `CHANNELS` dans `fetch_highlights.py`.
 - Compétitions suivies : liste `LEAGUES` dans `football.py` (codes ESPN, ex. `ger.2`, `ned.1`, `por.1`).
 - Surnoms d'équipes pour relier les vidéos : `ALIASES` dans `football.py`.
