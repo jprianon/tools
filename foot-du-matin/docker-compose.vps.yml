@@ -1,0 +1,35 @@
+# Mise en ligne sur un VPS avec HTTPS automatique (Caddy + Let's Encrypt).
+# Usage : cp .env.example .env  (puis mets ton domaine)
+#         docker compose -f docker-compose.vps.yml up -d --build
+services:
+  app:
+    build: .
+    container_name: foot-du-matin
+    volumes:
+      - foot-data:/data
+    environment:
+      - REFRESH_MINUTES=${REFRESH_MINUTES:-60}
+    restart: unless-stopped
+    # Pas de port publié : seul Caddy parle à l'app, sur le réseau Docker interne.
+
+  caddy:
+    image: caddy:2.8.4-alpine
+    container_name: foot-du-matin-caddy
+    depends_on:
+      - app
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      - DOMAIN=${DOMAIN:?Mets ton nom de domaine dans le fichier .env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    restart: unless-stopped
+
+volumes:
+  foot-data:
+  caddy-data:
+  caddy-config:

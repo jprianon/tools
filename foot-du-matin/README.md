@@ -35,7 +35,43 @@ Ouvre ensuite http://localhost:8089. La première récupération prend quelques 
 
 Le conteneur redémarre tout seul avec Docker (`restart: unless-stopped`).
 
-## Sur ton téléphone
+## Sur un VPS (avec HTTPS)
+
+L'app tourne derrière [Caddy](https://caddyserver.com), qui crée et renouvelle tout seul le certificat HTTPS (Let's Encrypt).
+
+**Avant de commencer**
+
+- Un nom de domaine (ou sous-domaine, ex. `foot.mondomaine.fr`) avec un enregistrement DNS **A** qui pointe vers l'IP du VPS.
+- Les ports **80** et **443** ouverts sur le VPS, et pas déjà pris par un autre serveur web (Nginx, Apache…).
+- Docker installé : `curl -fsSL https://get.docker.com | sh`
+
+**Installer**
+
+```bash
+git clone -b claude/practical-ritchie-tsl81g https://github.com/jprianon/tools.git
+cd tools/foot-du-matin
+cp .env.example .env
+nano .env                     # mets ton domaine dans DOMAIN=
+docker compose -f docker-compose.vps.yml up -d --build
+```
+
+Ouvre `https://ton-domaine` : le certificat est créé à la première visite (quelques secondes). Sur ton téléphone, « Ajouter à l'écran d'accueil » installe l'app.
+
+Si le pare-feu `ufw` est actif : `sudo ufw allow 80,443/tcp && sudo ufw allow 443/udp`.
+
+**Mettre à jour**
+
+```bash
+cd tools/foot-du-matin
+git pull
+docker compose -f docker-compose.vps.yml up -d --build
+```
+
+**Voir ce qui se passe** : `docker compose -f docker-compose.vps.yml logs -f`
+
+Si tu as déjà un proxy (Nginx, Traefik…) sur le VPS, n'utilise pas ce fichier : lance `docker compose up -d --build` (port 8089) et fais pointer ton proxy vers `http://127.0.0.1:8089`.
+
+## Sur ton téléphone (en local)
 
 Si ton téléphone est sur le même Wi-Fi que l'ordi, ouvre `http://<IP-de-ton-ordi>:8089`, puis « Ajouter à l'écran d'accueil ». L'app s'ouvre alors en plein écran comme une vraie app.
 
