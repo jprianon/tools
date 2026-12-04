@@ -17,6 +17,8 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
+import fetch_highlights
+
 PARIS = ZoneInfo("Europe/Paris")
 API = "https://site.api.espn.com/apis/site/v2/sports/soccer"
 API_STANDINGS = "https://site.api.espn.com/apis/v2/sports/soccer"
@@ -409,6 +411,11 @@ def known_video(path, vid):
     return any(v.get("id") == vid for day in data.get("days", {}).values() for v in day)
 
 
+def is_blocked(v, blocked):
+    """Vidéo à ne pas lancer dans l'appli : signalée bloquée, ou chaîne « YouTube seulement »."""
+    return v.get("id") in blocked or v.get("channel") in fetch_highlights.YOUTUBE_ONLY
+
+
 def attach_highlights(match, videos, blocked=frozenset()):
     if match["state"] != "post" or not match.get("date"):
         match["highlight"], match["alternates"] = None, []
@@ -419,7 +426,7 @@ def attach_highlights(match, videos, blocked=frozenset()):
         cands = []
         blocked_channels = {}
         for v in videos:
-            if v["id"] in blocked:
+            if is_blocked(v, blocked):
                 blocked_channels[v.get("channel")] = blocked_channels.get(v.get("channel"), 0) + 1
         for v in videos:
             if not v["_t"] or not (ko <= v["_t"] <= ko + timedelta(hours=72)):
@@ -428,14 +435,14 @@ def attach_highlights(match, videos, blocked=frozenset()):
                 continue
             score = 10 + (5 if v.get("score") in sc else 0) + (2 if v.get("lang") == "fr" else 0) \
                 + math.log10(1 + v.get("views", 0))
-            if v["id"] in blocked:
+            if is_blocked(v, blocked):
                 score -= 100  # la chaîne bloque la lecture hors YouTube : en dernier recours seulement
             elif blocked_channels.get(v.get("channel"), 0) >= 3:
                 score -= 8    # chaîne qui bloque souvent : on préfère une autre version
             cands.append((score, v))
         cands.sort(key=lambda x: -x[0])
         pub = lambda v: {"id": v["id"], "title": v["title"], "channel": v["channel"], "lang": v["lang"],
-                         "views": v.get("views", 0), "blocked": v["id"] in blocked}
+                         "views": v.get("views", 0), "blocked": is_blocked(v, blocked)}
         match["highlight"] = pub(cands[0][1]) if cands else None
         match["alternates"] = [pub(v) for _, v in cands[1:4]]
     q = f"résumé {match['home']['short']} {match['away']['short']}"

@@ -83,7 +83,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 blocked = load_blocked()
                 for vids in data.get("days", {}).values():
                     for v in vids:
-                        v["blocked"] = v.get("id") in blocked
+                        v["blocked"] = football.is_blocked(v, blocked)
                 return self.send_json(data)
 
             if url.path == "/api/blocked":

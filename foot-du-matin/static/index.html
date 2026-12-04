@@ -495,8 +495,15 @@ function showPlayer(id, matchKey) {
     <div class="pv-info">${m ? `<h3>${esc(m.home.short)} ${esc(m.home.score)} - ${esc(m.away.score)} ${esc(m.away.short)}</h3>` : ""}
       <p>${esc(v.title)}</p><p style="margin-top:4px">${esc(v.channel)}${v.lang ? `<span class="badge">${esc(v.lang.toUpperCase())}</span>` : ""}</p>
       ${all.length > 1 ? `<div class="alts" style="margin-top:12px">${all.map((a) => `<button class="chip" data-alt="${esc(a.id)}" aria-pressed="${a.id === id}">${esc(a.channel)} <span class="mono" style="opacity:.6">${esc((a.lang || "").toUpperCase())}${isBlocked(a) ? " · YouTube seul." : ""}</span></button>`).join("")}</div>` : ""}
-      <a class="yt" href="https://www.youtube.com/watch?v=${encodeURIComponent(id)}" target="_blank" rel="noopener">La vidéo ne se lance pas ? Ouvrir dans YouTube ↗</a></div>`;
+      <a class="yt" data-report href="https://www.youtube.com/watch?v=${encodeURIComponent(id)}" target="_blank" rel="noopener">Vidéo bloquée ? Ouvrir dans YouTube ↗</a></div>`;
   pv.onclick = (e) => {
+    if (e.target.closest("[data-report]")) {
+      // La personne signale le blocage : on le retient, et on passe à une autre version s'il y en a une
+      window.YTGuard?.mark(id);
+      const next = all.find((a) => a.id !== id && !isBlocked(a));
+      if (next) { e.preventDefault(); history.replaceState({ video: next.id }, "", location.hash || "#/"); showPlayer(next.id, matchKey); }
+      return;
+    }
     const a = e.target.closest("[data-alt]");
     if (a && a.dataset.alt !== id) { history.replaceState({ video: a.dataset.alt }, "", location.hash || "#/"); showPlayer(a.dataset.alt, matchKey); }
   };

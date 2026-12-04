@@ -19,6 +19,11 @@ PARIS = ZoneInfo("Europe/Paris")
 KEEP_DAYS = 7
 WINDOW_HOURS = 36
 
+# Chaînes qui interdisent la lecture de leurs résumés hors de YouTube (droits TV).
+# Leurs vidéos ne sont jamais lancées dans l'appli : bouton « Regarder dans YouTube »,
+# et une autre version du même match est proposée en priorité quand elle existe.
+YOUTUBE_ONLY = {"beIN SPORTS France"}
+
 # (nom affiché, channel_id, langue, compétition par défaut)
 CHANNELS = [
     ("Ligue 1 McDonald's", "UCQsH5XtIc9hONE1BQjucM0g", "fr", "Ligue 1"),

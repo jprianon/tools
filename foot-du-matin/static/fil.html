@@ -69,6 +69,7 @@ button { font: inherit; color: inherit; }
 .poster img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .play { position: absolute; left: 50%; top: 50%; width: 76px; height: 54px; transform: translate(-50%,-50%); border-radius: 16px; background: var(--yt); display: grid; place-items: center; box-shadow: 0 6px 24px rgba(0,0,0,.45); transition: transform .15s ease; }
 .poster:hover .play { transform: translate(-50%,-50%) scale(1.08); }
+.report { position: absolute; top: 100%; left: max(16px, env(safe-area-inset-left, 0px)); margin-top: 8px; background: none; border: 0; color: var(--muted); font-size: .78rem; text-decoration: underline; cursor: pointer; white-space: nowrap; }
 .blocked { position: absolute; inset: 0; display: grid; align-content: center; justify-items: center; gap: 8px; padding: 16px; text-align: center; background: rgba(0,0,0,.82); }
 .blocked .b-t { margin: 0; font-weight: 700; }
 .blocked .b-s { margin: 0; color: var(--muted); font-size: .85rem; }
@@ -223,7 +224,11 @@ function startPlayer(slide) {
   f.title = slide.querySelector(".title")?.textContent || "Résumé";
   box.querySelector(".poster").hidden = true;
   box.append(f);
-  active = { slide, iframe: f };
+  const rep = el("button", "report", "Vidéo bloquée ? Ouvrir dans YouTube");
+  rep.type = "button";
+  rep.onclick = () => { window.YTGuard?.mark(id); stopPlayer(); showBlocked(slide); };
+  box.append(rep);
+  active = { slide, iframe: f, rep };
   window.YTGuard?.watch(f, id, () => { if (active?.iframe === f) stopPlayer(); showBlocked(slide); });
 }
 /* La chaîne interdit la lecture hors YouTube : carte claire au lieu du message d'erreur */
@@ -243,6 +248,7 @@ function showBlocked(slide) {
 function stopPlayer() {
   if (!active) return;
   active.iframe.remove();
+  active.rep?.remove();
   const p = active.slide.querySelector(".poster"); if (p) p.hidden = false;
   active = null;
 }
