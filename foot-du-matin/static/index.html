@@ -187,6 +187,12 @@ details.bench summary { cursor: pointer; font-size: .78rem; color: var(--encre-2
 .pv-top .lbl { font-size: .8rem; color: rgba(244,237,225,.7); }
 .pv-frame { position: relative; width: 100%; max-width: 1000px; margin: auto auto 0; aspect-ratio: 16/9; background: #000; }
 .pv-frame iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.pv-blocked { position: absolute; inset: 0; display: grid; align-content: center; justify-items: center; gap: 10px; padding: 20px; text-align: center; background: #111; color: #F4EDE1; }
+.pv-b-t { margin: 0; font-weight: 700; font-size: 1.05rem; }
+.pv-b-s { margin: 0; opacity: .7; font-size: .85rem; max-width: 40ch; }
+.pv-b-go { margin-top: 6px; background: #ff0033; color: #fff; text-decoration: none; font-weight: 700; padding: 10px 18px; border-radius: 999px; }
+#fdm-toast { position: fixed; z-index: 1000; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); max-width: calc(100% - 32px); background: #F4EDE1; color: #111; padding: 9px 16px; border-radius: 999px; font-weight: 600; font-size: .85rem; box-shadow: 0 6px 20px rgba(0,0,0,.35); }
+.pv-b-alt { color: #F4EDE1; opacity: .75; font-size: .82rem; }
 .pv-info { width: 100%; max-width: 1000px; margin: 0 auto auto; padding: 14px 16px; }
 .pv-info h3 { margin: 0 0 4px; font-size: 1rem; line-height: 1.35; }
 .pv-info p { margin: 0; font-size: .8rem; color: rgba(244,237,225,.65); }
@@ -212,6 +218,7 @@ details.bench summary { cursor: pointer; font-size: .78rem; color: var(--encre-2
 <div id="sheet" class="ov" hidden></div>
 <div id="player" class="pv" hidden role="dialog" aria-modal="true" aria-label="Lecteur vidéo"></div>
 
+<script src="yt-guard.js"></script>
 <script>
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -467,12 +474,18 @@ function openVideo(id, matchKey) {
   history.pushState({ video: id }, "", location.hash || "#/");
   showPlayer(id, matchKey);
 }
+const isBlocked = (a) => !!a && (a.blocked || window.YTGuard?.isBlocked(a.id));
 function showPlayer(id, matchKey) {
-  const v = videos.get(id) || { id, title: "", channel: "" };
   const [code, mid] = (matchKey || "").split("/");
   const m = code ? findMatch(code, mid) : null;
   const all = m ? [m.highlight, ...(m.alternates || [])].filter(Boolean) : [];
-  const params = new URLSearchParams({ autoplay: "1", playsinline: "1", rel: "0", modestbranding: "1" });
+  // Vidéo bloquée hors YouTube : on prend directement une autre version du match si possible
+  if (isBlocked(all.find((a) => a.id === id) || { id })) {
+    const ok = all.find((a) => !isBlocked(a));
+    if (ok) id = ok.id;
+  }
+  const v = videos.get(id) || all.find((a) => a.id === id) || { id, title: "", channel: "" };
+  const params = new URLSearchParams({ autoplay: "1", playsinline: "1", rel: "0", modestbranding: "1", enablejsapi: "1", origin: location.origin });
   const pv = $("#player");
   pv.hidden = false;
   document.body.style.overflow = "hidden";
@@ -481,9 +494,39 @@ function showPlayer(id, matchKey) {
       allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>
     <div class="pv-info">${m ? `<h3>${esc(m.home.short)} ${esc(m.home.score)} - ${esc(m.away.score)} ${esc(m.away.short)}</h3>` : ""}
       <p>${esc(v.title)}</p><p style="margin-top:4px">${esc(v.channel)}${v.lang ? `<span class="badge">${esc(v.lang.toUpperCase())}</span>` : ""}</p>
-      ${all.length > 1 ? `<div class="alts" style="margin-top:12px">${all.map((a) => `<button class="chip" data-alt="${esc(a.id)}" aria-pressed="${a.id === id}">${esc(a.channel)} <span class="mono" style="opacity:.6">${esc((a.lang || "").toUpperCase())}</span></button>`).join("")}</div>` : ""}
+      ${all.length > 1 ? `<div class="alts" style="margin-top:12px">${all.map((a) => `<button class="chip" data-alt="${esc(a.id)}" aria-pressed="${a.id === id}">${esc(a.channel)} <span class="mono" style="opacity:.6">${esc((a.lang || "").toUpperCase())}${isBlocked(a) ? " · YouTube seul." : ""}</span></button>`).join("")}</div>` : ""}
       <a class="yt" href="https://www.youtube.com/watch?v=${encodeURIComponent(id)}" target="_blank" rel="noopener">La vidéo ne se lance pas ? Ouvrir dans YouTube ↗</a></div>`;
-  pv.onclick = (e) => { const a = e.target.closest("[data-alt]"); if (a && a.dataset.alt !== id) { history.replaceState({ video: a.dataset.alt }, "", location.hash || "#/"); showPlayer(a.dataset.alt, matchKey); } };
+  pv.onclick = (e) => {
+    const a = e.target.closest("[data-alt]");
+    if (a && a.dataset.alt !== id) { history.replaceState({ video: a.dataset.alt }, "", location.hash || "#/"); showPlayer(a.dataset.alt, matchKey); }
+  };
+  const frame = pv.querySelector(".pv-frame iframe");
+  window.YTGuard?.watch(frame, id, () => {
+    const next = all.find((a) => a.id !== id && !isBlocked(a));
+    if (next) {
+      toast(`${v.channel || "Cette chaîne"} bloque la lecture ici : version ${next.channel}`);
+      history.replaceState({ video: next.id }, "", location.hash || "#/");
+      showPlayer(next.id, matchKey);
+    } else {
+      blockedCard(pv.querySelector(".pv-frame"), v, m);
+    }
+  });
+}
+function toast(msg) {
+  let t = document.getElementById("fdm-toast");
+  if (!t) { t = document.createElement("div"); t.id = "fdm-toast"; t.setAttribute("role", "status"); document.body.append(t); }
+  t.textContent = msg; t.hidden = false;
+  clearTimeout(toast.timer); toast.timer = setTimeout(() => { t.hidden = true; }, 3000);
+}
+function blockedCard(box, v, m) {
+  if (!box) return;
+  const q = m ? `résumé ${m.home.short} ${m.away.short}` : (v.title || "résumé foot");
+  box.innerHTML = `<div class="pv-blocked">
+    <p class="pv-b-t">${esc(v.channel || "La chaîne")} réserve ce résumé à YouTube</p>
+    <p class="pv-b-s">Les droits ne permettent pas de le lire dans l'appli, et aucune autre version n'est disponible pour l'instant.</p>
+    <a class="pv-b-go" href="https://www.youtube.com/watch?v=${encodeURIComponent(v.id)}" target="_blank" rel="noopener">▶ Regarder dans YouTube</a>
+    <a class="pv-b-alt" href="https://www.youtube.com/results?search_query=${encodeURIComponent(q)}" target="_blank" rel="noopener">Chercher une autre version ↗</a>
+  </div>`;
 }
 function hidePlayer() { const pv = $("#player"); pv.hidden = true; pv.innerHTML = ""; if ($("#sheet").hidden) document.body.style.overflow = ""; }
 function closeOverlay() {

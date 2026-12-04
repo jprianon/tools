@@ -16,6 +16,30 @@ PORT = int(os.environ.get("PORT", "8089"))
 DATA = os.environ.get("DATA_FILE", "/data/data.json")
 REFRESH_MINUTES = int(os.environ.get("REFRESH_MINUTES", "60"))
 STATIC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
+BLOCKED_FILE = os.path.join(os.path.dirname(os.path.abspath(DATA)), "blocked.json")
+VIDEO_ID = re.compile(r"[\w-]{6,20}")
+_blocked_lock = threading.Lock()
+
+
+def load_blocked():
+    """Vidéos que leur chaîne interdit de lire hors de YouTube (signalées par le lecteur)."""
+    try:
+        with open(BLOCKED_FILE) as f:
+            return set(json.load(f))
+    except Exception:
+        return set()
+
+
+def add_blocked(vid):
+    with _blocked_lock:
+        ids = load_blocked()
+        if vid in ids:
+            return
+        ids.add(vid)
+        tmp = BLOCKED_FILE + ".tmp"
+        with open(tmp, "w") as f:
+            json.dump(sorted(ids)[-5000:], f)
+        os.replace(tmp, BLOCKED_FILE)
 
 
 def refresher():
@@ -53,9 +77,17 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             if url.path == "/data.json":
                 try:
                     with open(DATA, "rb") as f:
-                        return self.send_json(json.load(f))
+                        data = json.load(f)
                 except FileNotFoundError:
                     return self.send_json({"days": {}})
+                blocked = load_blocked()
+                for vids in data.get("days", {}).values():
+                    for v in vids:
+                        v["blocked"] = v.get("id") in blocked
+                return self.send_json(data)
+
+            if url.path == "/api/blocked":
+                return self.send_json(sorted(load_blocked()))
 
             if url.path == "/api/leagues":
                 return self.send_json([{"code": c, "name": n, "short": s, "table": t}
@@ -67,9 +99,10 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                     return self.send_json({"error": "date invalide"}, 400)
                 leagues, errors = football.matches_for(day)
                 videos = football.load_videos(DATA)
+                blocked = load_blocked()
                 for lg in leagues:
                     for m in lg["matches"]:
-                        football.attach_highlights(m, videos)
+                        football.attach_highlights(m, videos, blocked)
                 if errors and not leagues and len(errors) >= len(football.LEAGUES):
                     return self.send_json({"error": "Source des scores injoignable", "details": errors[:3]}, 502)
                 return self.send_json({"date": day, "leagues": leagues, "updatedAt": now_iso()})
@@ -85,7 +118,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 if lg not in football.LEAGUE_NAME or not re.fullmatch(r"\d+", eid):
                     return self.send_json({"error": "paramètres invalides"}, 400)
                 m = football.match_detail(lg, eid)
-                return self.send_json(football.attach_highlights(m, football.load_videos(DATA)))
+                return self.send_json(football.attach_highlights(m, football.load_videos(DATA), load_blocked()))
         except Exception as e:
             print(f"[{datetime.now():%H:%M}] {url.path} : {e}", flush=True)
             return self.send_json({"error": "Source des scores injoignable", "details": [str(e)]}, 502)
@@ -93,6 +126,21 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         if url.path.startswith("/api/"):
             return self.send_json({"error": "introuvable"}, 404)
         super().do_GET()
+
+    def do_POST(self):
+        if urllib.parse.urlparse(self.path).path != "/api/blocked":
+            return self.send_json({"error": "introuvable"}, 404)
+        try:
+            n = int(self.headers.get("Content-Length") or 0)
+            if n <= 0 or n > 200:
+                raise ValueError
+            vid = json.loads(self.rfile.read(n)).get("id", "")
+            if not VIDEO_ID.fullmatch(vid) or not football.known_video(DATA, vid):
+                raise ValueError
+        except Exception:
+            return self.send_json({"error": "requête invalide"}, 400)
+        add_blocked(vid)
+        return self.send_json({"ok": True})
 
     def log_message(self, *args):
         pass

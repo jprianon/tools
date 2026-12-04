@@ -399,7 +399,17 @@ def load_videos(path):
     return vids
 
 
-def attach_highlights(match, videos):
+def known_video(path, vid):
+    """Vrai si la vidéo fait partie des résumés récupérés (évite qu'on remplisse la liste de n'importe quoi)."""
+    try:
+        with open(path) as f:
+            data = json.load(f)
+    except Exception:
+        return False
+    return any(v.get("id") == vid for day in data.get("days", {}).values() for v in day)
+
+
+def attach_highlights(match, videos, blocked=frozenset()):
     if match["state"] != "post" or not match.get("date"):
         match["highlight"], match["alternates"] = None, []
     else:
@@ -407,6 +417,10 @@ def attach_highlights(match, videos):
         hk, ak = team_keys(match["home"]), team_keys(match["away"])
         sc = {f"{match['home']['score']}-{match['away']['score']}", f"{match['away']['score']}-{match['home']['score']}"}
         cands = []
+        blocked_channels = {}
+        for v in videos:
+            if v["id"] in blocked:
+                blocked_channels[v.get("channel")] = blocked_channels.get(v.get("channel"), 0) + 1
         for v in videos:
             if not v["_t"] or not (ko <= v["_t"] <= ko + timedelta(hours=72)):
                 continue
@@ -414,10 +428,14 @@ def attach_highlights(match, videos):
                 continue
             score = 10 + (5 if v.get("score") in sc else 0) + (2 if v.get("lang") == "fr" else 0) \
                 + math.log10(1 + v.get("views", 0))
+            if v["id"] in blocked:
+                score -= 100  # la chaîne bloque la lecture hors YouTube : en dernier recours seulement
+            elif blocked_channels.get(v.get("channel"), 0) >= 3:
+                score -= 8    # chaîne qui bloque souvent : on préfère une autre version
             cands.append((score, v))
         cands.sort(key=lambda x: -x[0])
         pub = lambda v: {"id": v["id"], "title": v["title"], "channel": v["channel"], "lang": v["lang"],
-                         "views": v.get("views", 0)}
+                         "views": v.get("views", 0), "blocked": v["id"] in blocked}
         match["highlight"] = pub(cands[0][1]) if cands else None
         match["alternates"] = [pub(v) for _, v in cands[1:4]]
     q = f"résumé {match['home']['short']} {match['away']['short']}"
