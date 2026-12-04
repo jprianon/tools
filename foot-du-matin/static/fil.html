@@ -73,6 +73,7 @@ button { font: inherit; color: inherit; }
 .blocked { position: absolute; inset: 0; display: grid; align-content: center; justify-items: center; gap: 8px; padding: 16px; text-align: center; background: rgba(0,0,0,.82); }
 .blocked .b-t { margin: 0; font-weight: 700; }
 .blocked .b-s { margin: 0; color: var(--muted); font-size: .85rem; }
+.blocked .b-next { margin-top: 6px; background: none; border: 0; color: var(--muted); font: inherit; font-size: .85rem; padding: 6px 10px; cursor: pointer; }
 .blocked .b-go { margin-top: 4px; background: var(--yt); color: #fff; text-decoration: none; font-weight: 700; padding: 10px 18px; border-radius: 999px; }
 .play svg { width: 26px; height: 26px; fill: #fff; margin-left: 4px; }
 
@@ -217,8 +218,8 @@ function startPlayer(slide) {
   const id = slide.dataset.id, box = slide.querySelector(".player");
   if (slide.dataset.blocked === "1" || window.YTGuard?.isBlocked(id)) { showBlocked(slide); return; }
   const f = document.createElement("iframe");
-  const params = new URLSearchParams({ autoplay: "1", mute: soundOn ? "0" : "1", playsinline: "1", rel: "0", modestbranding: "1", enablejsapi: "1", origin: location.origin });
-  f.src = `https://www.youtube-nocookie.com/embed/${id}?${params}`;
+  f.src = window.YTGuard ? YTGuard.embedUrl(id, { autoplay: "1", mute: soundOn ? "0" : "1" })
+    : `https://www.youtube.com/embed/${id}?autoplay=1&playsinline=1&enablejsapi=1&mute=${soundOn ? 0 : 1}`;
   f.allow = "autoplay; encrypted-media; picture-in-picture; fullscreen";
   f.allowFullscreen = true;
   f.title = slide.querySelector(".title")?.textContent || "Résumé";
@@ -242,8 +243,20 @@ function showBlocked(slide) {
   card.append(el("p", "b-t", `${ch} réserve ce résumé à YouTube`), el("p", "b-s", "Les droits ne permettent pas de le lire dans l'appli."));
   const go = el("a", "b-go", "▶ Regarder dans YouTube");
   go.href = "https://www.youtube.com/watch?v=" + slide.dataset.id; go.target = "_blank"; go.rel = "noopener";
-  card.append(go);
+  const nx = el("button", "b-next", "Résumé suivant ↓");
+  nx.type = "button"; nx.onclick = () => step(1);
+  card.append(go, nx);
   box.append(card);
+}
+/* Vérification à l'avance : une vidéo bloquée encore loin est rangée à la fin du fil */
+function onBlockedAhead(id) {
+  const slide = [...feed.children].find((s) => s.dataset.id === id);
+  if (!slide) return;
+  if (active?.slide === slide) stopPlayer();
+  showBlocked(slide);
+  const slides = [...feed.children], cur = active ? slides.indexOf(active.slide) : Math.round(feed.scrollTop / feed.clientHeight);
+  const end = slides[slides.length - 1];
+  if (slides.indexOf(slide) > cur + 1 && end && end !== slide) feed.insertBefore(slide, end);
 }
 function stopPlayer() {
   if (!active) return;
@@ -347,6 +360,7 @@ function renderFeed() {
     });
   }, { root: feed, threshold: 0.6 });
   [...feed.children].forEach(c => observer.observe(c));
+  window.YTGuard?.precheck(items.filter(v => !v.blocked).map(v => v.id), onBlockedAhead);
 }
 
 function showDay() {
