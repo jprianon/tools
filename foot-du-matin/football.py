@@ -448,3 +448,17 @@ def attach_highlights(match, videos, blocked=frozenset()):
     q = f"résumé {match['home']['short']} {match['away']['short']}"
     match["search"] = "https://www.youtube.com/results?search_query=" + urllib.parse.quote(q)
     return match
+
+
+# ---------------------------------------------------------------- source alternative
+
+# ESPN refuse souvent les serveurs hébergés (VPS). Avec une clé football-data.org
+# (variable FOOTBALL_DATA_TOKEN), les scores, classements et fiches viennent de là.
+import footballdata  # noqa: E402
+
+SOURCE = "espn"
+if footballdata.TOKEN:
+    SOURCE = "football-data.org"
+    matches_for, standings, match_detail = footballdata.make(cached, paris_day, PARIS)
+    LEAGUES = [(c, n, s, True) for c, (_, n, s) in footballdata.LEAGUES_FD.items()]
+    LEAGUE_NAME = {c: n for c, n, _, _ in LEAGUES}

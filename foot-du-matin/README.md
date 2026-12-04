@@ -71,6 +71,16 @@ docker compose -f docker-compose.vps.yml up -d --build
 
 Si tu as déjà un proxy (Nginx, Traefik…) sur le VPS, n'utilise pas ce fichier : lance `docker compose up -d --build` (port 8095) et fais pointer ton proxy vers `http://127.0.0.1:8095`.
 
+## Scores et classements sur un VPS (clé football-data.org)
+
+ESPN bloque souvent les serveurs hébergés (erreur 403 dans les logs). Dans ce cas, utilise football-data.org, une API officielle et gratuite :
+
+1. Crée un compte gratuit sur https://www.football-data.org/client/register. La clé arrive par e-mail.
+2. Dans le dossier `foot-du-matin`, ajoute la clé au fichier `.env` : `FOOTBALL_DATA_TOKEN=ta_cle`
+3. Relance : `docker compose up -d --build`
+
+Les logs affichent alors `scores : football-data.org`. L'offre gratuite couvre la Ligue 1, la Premier League, la Liga, la Serie A, la Bundesliga et la Ligue des champions (pas la Ligue 2, l'Europa League ni la Coupe de France). Les fiches match y sont plus courtes : score, buteurs et cartons, sans les statistiques.
+
 ## Sur ton téléphone (en local)
 
 Si ton téléphone est sur le même Wi-Fi que l'ordi, ouvre `http://<IP-de-ton-ordi>:8095`, puis « Ajouter à l'écran d'accueil ». L'app s'ouvre alors en plein écran comme une vraie app.

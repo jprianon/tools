@@ -9,6 +9,7 @@ services:
       - foot-data:/data
     environment:
       - REFRESH_MINUTES=${REFRESH_MINUTES:-60}
+      - FOOTBALL_DATA_TOKEN=${FOOTBALL_DATA_TOKEN:-}
     restart: unless-stopped
     # Pas de port publié : seul Caddy parle à l'app, sur le réseau Docker interne.
 

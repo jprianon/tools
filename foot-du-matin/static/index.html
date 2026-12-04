@@ -325,6 +325,8 @@ function renderMatches(data) {
   }
   const hls = shown.flatMap((l) => l.matches).filter((m) => m.highlight).sort((a, b) => (b.highlight.views || 0) - (a.highlight.views || 0));
   hls.forEach((m) => [m.highlight, ...(m.alternates || [])].forEach((v) => videos.set(v.id, v)));
+  // Vérifie à l'avance quelles versions passent dans l'appli (la meilleure de chaque match d'abord)
+  window.YTGuard?.precheck([...hls.map((m) => m.highlight), ...hls.flatMap((m) => m.alternates || [])].filter((v) => !v.blocked).map((v) => v.id));
   let html = "";
   if (hls.length) {
     html += `<div class="reel-h"><h2 class="sec">Les résumés</h2><a href="fil.html">Mode fil ›</a></div><div class="reel">` +
@@ -485,12 +487,12 @@ function showPlayer(id, matchKey) {
     if (ok) id = ok.id;
   }
   const v = videos.get(id) || all.find((a) => a.id === id) || { id, title: "", channel: "" };
-  const params = new URLSearchParams({ autoplay: "1", playsinline: "1", rel: "0", modestbranding: "1", enablejsapi: "1", origin: location.origin });
+  const src = window.YTGuard ? YTGuard.embedUrl(id, { autoplay: "1" }) : `https://www.youtube.com/embed/${encodeURIComponent(id)}?autoplay=1&playsinline=1`;
   const pv = $("#player");
   pv.hidden = false;
   document.body.style.overflow = "hidden";
   pv.innerHTML = `<div class="pv-top"><span class="lbl">${m ? esc(m.leagueName) : "Résumé"}</span><button class="x-btn" aria-label="Fermer le lecteur" onclick="history.back()">✕</button></div>
-    <div class="pv-frame"><iframe src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(id)}?${params}" title="${esc(v.title || "Résumé")}"
+    <div class="pv-frame"><iframe src="${esc(src)}" title="${esc(v.title || "Résumé")}"
       allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>
     <div class="pv-info">${m ? `<h3>${esc(m.home.short)} ${esc(m.home.score)} - ${esc(m.away.score)} ${esc(m.away.short)}</h3>` : ""}
       <p>${esc(v.title)}</p><p style="margin-top:4px">${esc(v.channel)}${v.lang ? `<span class="badge">${esc(v.lang.toUpperCase())}</span>` : ""}</p>
