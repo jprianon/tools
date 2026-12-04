@@ -155,5 +155,5 @@ class Handler(http.server.SimpleHTTPRequestHandler):
 if __name__ == "__main__":
     os.makedirs(os.path.dirname(os.path.abspath(DATA)), exist_ok=True)
     threading.Thread(target=refresher, daemon=True).start()
-    print(f"Foot du matin : http://localhost:{PORT}", flush=True)
+    print(f"Foot du matin : http://localhost:{PORT} (scores : {football.SOURCE})", flush=True)
     http.server.ThreadingHTTPServer(("", PORT), Handler).serve_forever()
