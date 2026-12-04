@@ -142,6 +142,12 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         add_blocked(vid)
         return self.send_json({"ok": True})
 
+    def end_headers(self):
+        # Pages et scripts : le navigateur revérifie à chaque ouverture, pour voir tout de suite les mises à jour
+        if not self.path.startswith("/api/") and not self.path.startswith("/data.json"):
+            self.send_header("Cache-Control", "no-cache")
+        super().end_headers()
+
     def log_message(self, *args):
         pass
 
