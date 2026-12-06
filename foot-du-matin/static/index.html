@@ -325,11 +325,13 @@ function renderMatches(data) {
   }
   const hls = shown.flatMap((l) => l.matches).filter((m) => m.highlight).sort((a, b) => (b.highlight.views || 0) - (a.highlight.views || 0));
   hls.forEach((m) => [m.highlight, ...(m.alternates || [])].forEach((v) => videos.set(v.id, v)));
+  // Vérifie à l'avance quelles versions passent dans l'appli (la meilleure de chaque match d'abord)
+  window.YTGuard?.precheck([...hls.map((m) => m.highlight), ...hls.flatMap((m) => m.alternates || [])].filter((v) => !v.blocked).map((v) => v.id));
   let html = "";
   if (hls.length) {
     html += `<div class="reel-h"><h2 class="sec">Les résumés</h2><a href="fil.html">Mode fil ›</a></div><div class="reel">` +
       hls.map((m) => `<button class="thumb" data-video="${esc(m.highlight.id)}" data-match="${m.league}/${m.id}">
-        <div class="img"><img src="https://i.ytimg.com/vi/${esc(m.highlight.id)}/mqdefault.jpg" alt="" loading="lazy">
+        <div class="img"><img src="${esc(YTGuard.thumb(m.highlight.id, "mq"))}" alt="" loading="lazy">
         <span class="sc">${esc(m.home.abbr || m.home.short)} ${esc(m.home.score)}-${esc(m.away.score)} ${esc(m.away.abbr || m.away.short)}</span><span class="pl">${PLAY}</span></div>
         <div class="t">${esc(m.home.short)} – ${esc(m.away.short)}</div><div class="c">${esc(m.highlight.channel)}${m.highlight.channel.includes(m.leagueName) || m.leagueName.includes(m.highlight.channel) ? "" : " · " + esc(m.leagueName)}</div></button>`).join("") + `</div>`;
   }
@@ -424,7 +426,7 @@ function renderSheet(m) {
   let hl = "";
   if (m.highlight) {
     const v = m.highlight;
-    hl = `<button class="hl" data-video="${esc(v.id)}" aria-label="Voir le résumé"><img src="https://i.ytimg.com/vi/${esc(v.id)}/hqdefault.jpg" alt="">
+    hl = `<button class="hl" data-video="${esc(v.id)}" aria-label="Voir le résumé"><img src="${esc(YTGuard.thumb(v.id))}" alt="">
       <span class="bigplay">${PLAY}</span><span class="cap"><b>Résumé</b> · ${esc(v.channel)}<span class="badge">${esc((v.lang || "").toUpperCase())}</span></span></button>`;
     if (m.alternates?.length) hl += `<div class="alts">${m.alternates.map((a) => `<button class="chip" data-video="${esc(a.id)}">▶ ${esc(a.channel)} <span class="mono" style="opacity:.6">${esc((a.lang || "").toUpperCase())}</span></button>`).join("")}</div>`;
   } else if (m.state === "post") {
@@ -485,17 +487,18 @@ function showPlayer(id, matchKey) {
     if (ok) id = ok.id;
   }
   const v = videos.get(id) || all.find((a) => a.id === id) || { id, title: "", channel: "" };
-  const params = new URLSearchParams({ autoplay: "1", playsinline: "1", rel: "0", modestbranding: "1", enablejsapi: "1", origin: location.origin });
+  const src = YTGuard.embedUrl(id, { autoplay: "1" });
   const pv = $("#player");
   pv.hidden = false;
   document.body.style.overflow = "hidden";
   pv.innerHTML = `<div class="pv-top"><span class="lbl">${m ? esc(m.leagueName) : "Résumé"}</span><button class="x-btn" aria-label="Fermer le lecteur" onclick="history.back()">✕</button></div>
-    <div class="pv-frame"><iframe src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(id)}?${params}" title="${esc(v.title || "Résumé")}"
+    <div class="pv-frame"><iframe src="${esc(src)}" title="${esc(v.title || "Résumé")}"
       allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>
     <div class="pv-info">${m ? `<h3>${esc(m.home.short)} ${esc(m.home.score)} - ${esc(m.away.score)} ${esc(m.away.short)}</h3>` : ""}
       <p>${esc(v.title)}</p><p style="margin-top:4px">${esc(v.channel)}${v.lang ? `<span class="badge">${esc(v.lang.toUpperCase())}</span>` : ""}</p>
       ${all.length > 1 ? `<div class="alts" style="margin-top:12px">${all.map((a) => `<button class="chip" data-alt="${esc(a.id)}" aria-pressed="${a.id === id}">${esc(a.channel)} <span class="mono" style="opacity:.6">${esc((a.lang || "").toUpperCase())}${isBlocked(a) ? " · YouTube seul." : ""}</span></button>`).join("")}</div>` : ""}
-      <a class="yt" data-report href="https://www.youtube.com/watch?v=${encodeURIComponent(id)}" target="_blank" rel="noopener">Vidéo bloquée ? Ouvrir dans YouTube ↗</a></div>`;
+      ${YTGuard.isDM(id) ? `<a class="yt" href="${esc(YTGuard.watchUrl(id))}" target="_blank" rel="noopener">Ouvrir sur Dailymotion ↗</a>`
+        : `<a class="yt" data-report href="${esc(YTGuard.watchUrl(id))}" target="_blank" rel="noopener">Vidéo bloquée ? Ouvrir dans YouTube ↗</a>`}</div>`;
   pv.onclick = (e) => {
     if (e.target.closest("[data-report]")) {
       // La personne signale le blocage : on le retient, et on passe à une autre version s'il y en a une
@@ -508,7 +511,7 @@ function showPlayer(id, matchKey) {
     if (a && a.dataset.alt !== id) { history.replaceState({ video: a.dataset.alt }, "", location.hash || "#/"); showPlayer(a.dataset.alt, matchKey); }
   };
   const frame = pv.querySelector(".pv-frame iframe");
-  window.YTGuard?.watch(frame, id, () => {
+  if (!YTGuard.isDM(id)) YTGuard.watch(frame, id, () => {
     const next = all.find((a) => a.id !== id && !isBlocked(a));
     if (next) {
       toast(`${v.channel || "Cette chaîne"} bloque la lecture ici : version ${next.channel}`);

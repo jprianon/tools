@@ -73,6 +73,7 @@ button { font: inherit; color: inherit; }
 .blocked { position: absolute; inset: 0; display: grid; align-content: center; justify-items: center; gap: 8px; padding: 16px; text-align: center; background: rgba(0,0,0,.82); }
 .blocked .b-t { margin: 0; font-weight: 700; }
 .blocked .b-s { margin: 0; color: var(--muted); font-size: .85rem; }
+.blocked .b-next { margin-top: 6px; background: none; border: 0; color: var(--muted); font: inherit; font-size: .85rem; padding: 6px 10px; cursor: pointer; }
 .blocked .b-go { margin-top: 4px; background: var(--yt); color: #fff; text-decoration: none; font-weight: 700; padding: 10px 18px; border-radius: 999px; }
 .play svg { width: 26px; height: 26px; fill: #fff; margin-left: 4px; }
 
@@ -156,8 +157,8 @@ const ICON = {
 
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
 const validId = (id) => typeof id === "string" && /^[\w-]{6,20}$/.test(id);
-const ytUrl = (id) => "https://www.youtube.com/watch?v=" + id;
-const thumb = (id) => `https://i.ytimg.com/vi/${id}/hqdefault.jpg`;
+const ytUrl = (id) => YTGuard.watchUrl(id);
+const thumb = (id) => YTGuard.thumb(id);
 function fmtViews(n) { n = +n || 0; if (n >= 1e6) return (n/1e6).toFixed(1).replace(".", ",") + " M"; if (n >= 1e3) return Math.round(n/1e3) + " k"; return String(n); }
 function fmtDay(d, opts) { return new Date(d + "T12:00:00").toLocaleDateString("fr-FR", opts); }
 function dayLabel(d, i) {
@@ -217,13 +218,13 @@ function startPlayer(slide) {
   const id = slide.dataset.id, box = slide.querySelector(".player");
   if (slide.dataset.blocked === "1" || window.YTGuard?.isBlocked(id)) { showBlocked(slide); return; }
   const f = document.createElement("iframe");
-  const params = new URLSearchParams({ autoplay: "1", mute: soundOn ? "0" : "1", playsinline: "1", rel: "0", modestbranding: "1", enablejsapi: "1", origin: location.origin });
-  f.src = `https://www.youtube-nocookie.com/embed/${id}?${params}`;
+  f.src = YTGuard.embedUrl(id, { autoplay: "1", mute: soundOn ? "0" : "1" });
   f.allow = "autoplay; encrypted-media; picture-in-picture; fullscreen";
   f.allowFullscreen = true;
   f.title = slide.querySelector(".title")?.textContent || "Résumé";
   box.querySelector(".poster").hidden = true;
   box.append(f);
+  if (YTGuard.isDM(id)) { active = { slide, iframe: f }; return; } // Dailymotion : lecture autorisée, vérifiée côté serveur
   const rep = el("button", "report", "Vidéo bloquée ? Ouvrir dans YouTube");
   rep.type = "button";
   rep.onclick = () => { window.YTGuard?.mark(id); stopPlayer(); showBlocked(slide); };
@@ -242,8 +243,20 @@ function showBlocked(slide) {
   card.append(el("p", "b-t", `${ch} réserve ce résumé à YouTube`), el("p", "b-s", "Les droits ne permettent pas de le lire dans l'appli."));
   const go = el("a", "b-go", "▶ Regarder dans YouTube");
   go.href = "https://www.youtube.com/watch?v=" + slide.dataset.id; go.target = "_blank"; go.rel = "noopener";
-  card.append(go);
+  const nx = el("button", "b-next", "Résumé suivant ↓");
+  nx.type = "button"; nx.onclick = () => step(1);
+  card.append(go, nx);
   box.append(card);
+}
+/* Vérification à l'avance : une vidéo bloquée encore loin est rangée à la fin du fil */
+function onBlockedAhead(id) {
+  const slide = [...feed.children].find((s) => s.dataset.id === id);
+  if (!slide) return;
+  if (active?.slide === slide) stopPlayer();
+  showBlocked(slide);
+  const slides = [...feed.children], cur = active ? slides.indexOf(active.slide) : Math.round(feed.scrollTop / feed.clientHeight);
+  const end = slides[slides.length - 1];
+  if (slides.indexOf(slide) > cur + 1 && end && end !== slide) feed.insertBefore(slide, end);
 }
 function stopPlayer() {
   if (!active) return;
@@ -256,6 +269,8 @@ function setSound(on) {
   soundOn = on;
   ytCommand(on ? "unMute" : "mute");
   if (on) ytCommand("setVolume", [100]);
+  // Dailymotion ne reçoit pas les commandes YouTube : on relance le lecteur avec le bon réglage du son
+  if (active && YTGuard.isDM(active.slide.dataset.id)) { const sl = active.slide; stopPlayer(); startPlayer(sl); }
   document.querySelectorAll(".act.sound").forEach(b => {
     b.setAttribute("aria-pressed", String(on));
     b.querySelector(".ic").innerHTML = on ? ICON.on : ICON.off;
@@ -302,7 +317,7 @@ function slideFor(v) {
   s.addEventListener("dblclick", (e) => { if (!e.target.closest("a,button,.player") && !liked.has(v.id)) toggleLike(v.id, like, likeTxt); });
 
   const yt = el("a", "act"); yt.href = ytUrl(v.id); yt.target = "_blank"; yt.rel = "noopener";
-  const ytIc = el("span", "ic"); ytIc.innerHTML = ICON.yt; yt.append(ytIc, el("span", null, "YouTube"));
+  const ytIc = el("span", "ic"); ytIc.innerHTML = ICON.yt; yt.append(ytIc, el("span", null, YTGuard.platform(v.id)));
 
   const share = el("button", "act"); share.type = "button";
   const shIc = el("span", "ic"); shIc.innerHTML = ICON.share; share.append(shIc, el("span", null, "Partager"));
@@ -347,6 +362,7 @@ function renderFeed() {
     });
   }, { root: feed, threshold: 0.6 });
   [...feed.children].forEach(c => observer.observe(c));
+  window.YTGuard?.precheck(items.filter(v => !v.blocked).map(v => v.id), onBlockedAhead);
 }
 
 function showDay() {

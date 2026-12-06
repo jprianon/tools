@@ -1,5 +1,8 @@
-"""Récupère les résumés de foot publiés sur les chaînes YouTube officielles
-(flux RSS publics, sans clé API) et les fusionne dans data.json.
+"""Récupère les résumés de foot publiés sur les chaînes officielles — YouTube (flux RSS
+publics) et Dailymotion (API publique), sans clé — et les fusionne dans data.json.
+
+Les identifiants YouTube font toujours 11 caractères, ceux de Dailymotion non (« x » + 6 ou 7) :
+l'appli s'en sert pour choisir le bon lecteur.
 
 Chaque vidéo est rangée dans la « soirée de match » où elle a été publiée :
 une vidéo mise en ligne entre midi le jour J et midi le jour J+1 (heure de Paris)
@@ -38,12 +41,33 @@ CHANNELS = [
     ("Sky Sports Football", "UCZ7wY7MRDSygp63HIEfdQZA", "en", None),
     ("DAZN Football", "UCSZ21xyG8w_33KriMM69IxQ", "en", None),
     ("TNT Sports Football", "UC4i_9WvfPRTuRWEaWyfKuFw", "en", None),
+    # Diffuseur français de la Serie A et de la Liga : ses résumés passent en France
+    ("DAZN France", "UC3ABnxyYGryqn2bSLyQKkYQ", "fr", None),
+    # Chaînes des clubs : résumés de leurs propres matchs, rarement bloqués en France
+    ("PSG", "UCt9a_qP9CqHCNwilf-iULag", "fr", None),
+    ("AS Monaco", "UCHy548EHHX9f-ETJlm18Jiw", "fr", None),
+    ("OGC Nice", "UCAvm8jHWe-8K2kZK-7ynIHA", "fr", None),
+    ("Toulouse FC", "UCYXs6c0q6Fdlltd5SyrQnjw", "fr", None),
+    ("Paris FC", "UCYh5fX_dsAbmpoh5Ihee45A", "fr", None),
+    ("FC Lorient", "UC1LeTxFgKYwMeQjRjLyGRTQ", "fr", None),
 ]
+
+# Comptes Dailymotion officiels : (nom affiché, identifiant, langue, compétition par défaut)
+DM_CHANNELS = [
+    ("Olympique de Marseille", "olympiquedemarseille", "fr", None),
+]
+# Chaînes de clubs : on ne garde que les vidéos avec un score dans le titre (vrais résumés de match,
+# pas les portraits de joueurs ou les « highlights » d'entraînement)
+NEED_SCORE = {"PSG", "AS Monaco", "OGC Nice", "Toulouse FC", "Paris FC", "FC Lorient", "Olympique de Marseille"}
+DM_API = "https://api.dailymotion.com"
 
 KEEP = re.compile(r"r[ée]sum[ée]|highlights|temps forts|tous les buts|all goals|extended", re.I)
 DROP = re.compile(
     r"#shorts?\b|preview|pr[ée]sentation|avant[- ]match|conf[ée]rence|press conference|reaction|"
-    r"r[ée]action|interview|compilation|top 10|best of|skills|du mois|of the month|de la saison|of the season",
+    r"r[ée]action|interview|compilation|top 10|best of|skills|du mois|of the month|de la saison|of the season|"
+    # autres sports (DAZN, Canal+…) et équipes de jeunes
+    r"basket|betclic [ée]lite|\bnba\b|euroleague|handball|rugby|top 14|tennis|boxe|\bufc\b|\bmma\b|"
+    r"\bu1[5-9]\b|\bu2[0-3]\b|r[ée]serve",
     re.I,
 )
 
@@ -82,6 +106,35 @@ def get(url):
         return r.read().decode("utf-8", "replace")
 
 
+def get_json(url):
+    return json.loads(get(url))
+
+
+def fr_allowed(geo):
+    """Règle de géoblocage Dailymotion : ['allow'] = partout, ['allow', 'fr', …], ['deny', 'fr', …]."""
+    if not geo:
+        return True
+    mode, countries = geo[0], {c.lower() for c in geo[1:]}
+    if mode == "allow":
+        return not countries or "fr" in countries
+    return "fr" not in countries
+
+
+def item(vid, title, name, lang, default, pub, views, **extra):
+    return {
+        "id": vid, "title": title, "channel": name, "lang": lang,
+        "league": league_of(title, default), "score": score_of(title),
+        "published": pub.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "views": views, "day": match_night(pub), **extra,
+    }
+
+
+def wanted(title, channel=""):
+    if channel in NEED_SCORE and not score_of(title):
+        return False
+    return bool(KEEP.search(title)) and not DROP.search(title)
+
+
 def league_of(title, default):
     t = title.lower()
     for name, pat in LEAGUES:
@@ -97,8 +150,12 @@ def league_of(title, default):
 
 
 def score_of(title):
-    m = re.search(r"(?<![\d:])(\d{1,2})\s*[-–:]\s*(\d{1,2})(?![\d:])", title)
-    return f"{m.group(1)}-{m.group(2)}" if m else ""
+    for m in re.finditer(r"(?<![\d:])(\d{1,2})\s*[-–:/]\s*(\d{1,2})(?![\d:])", title):
+        a, b = int(m.group(1)), int(m.group(2))
+        if a >= 20 and b == a + 1:  # « 26-27 » : la saison, pas un score
+            continue
+        return f"{a}-{b}"
+    return ""
 
 
 def match_night(pub):
@@ -120,16 +177,27 @@ def fetch():
             vid = ent.findtext("yt:videoId", "", NS)
             pub = datetime.fromisoformat(ent.findtext("a:published", "", NS))
             link = ent.find("a:link", NS).get("href", "")
-            if pub < since or "/shorts/" in link or not KEEP.search(title) or DROP.search(title):
+            if pub < since or "/shorts/" in link or not wanted(title, name):
                 continue
             stats = ent.find("media:group/media:community/media:statistics", NS)
-            items[vid] = {
-                "id": vid, "title": title, "channel": name, "lang": lang,
-                "league": league_of(title, default), "score": score_of(title),
-                "published": pub.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-                "views": int(stats.get("views", "0")) if stats is not None else 0,
-                "day": match_night(pub),
-            }
+            views = int(stats.get("views", "0")) if stats is not None else 0
+            items[vid] = item(vid, title, name, lang, default, pub, views)
+    for name, user, lang, default in DM_CHANNELS:
+        try:
+            data = get_json(f"{DM_API}/user/{user}/videos?sort=recent&limit=50&fields="
+                            "id,title,created_time,views_total,allow_embed,geoblocking,private")
+        except Exception as e:
+            errors.append(f"{name} (Dailymotion): {e}")
+            continue
+        for v in data.get("list", []):
+            pub = datetime.fromtimestamp(v.get("created_time", 0), timezone.utc)
+            title = v.get("title", "")
+            # On ne garde que ce que la chaîne autorise à lire ailleurs, et en France
+            if pub < since or v.get("private") or not v.get("allow_embed") or not fr_allowed(v.get("geoblocking")) \
+                    or not wanted(title, name):
+                continue
+            items[v["id"]] = item(v["id"], title, name, lang, default, pub, int(v.get("views_total") or 0),
+                                  provider="dailymotion")
     return list(items.values()), errors
 
 

@@ -3,11 +3,12 @@ services:
     build: .
     container_name: foot-du-matin
     ports:
-      - "8095:8089"
+      - "127.0.0.1:8095:8089"
     volumes:
       - foot-data:/data
     environment:
       - REFRESH_MINUTES=60
+      - FOOTBALL_DATA_TOKEN=${FOOTBALL_DATA_TOKEN:-}
     restart: unless-stopped
 
 volumes:
