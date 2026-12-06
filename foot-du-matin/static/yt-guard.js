@@ -9,6 +9,10 @@
  *  - precheck() : charge chaque vidéo à l'avance dans un lecteur invisible (sans la lancer)
  *                 pour savoir avant que tu arrives dessus si elle passe dans l'appli.
  * Les vidéos bloquées sont mémorisées (navigateur + serveur) pour ne plus les proposer en premier.
+ *
+ * Gère aussi les deux plateformes : un identifiant YouTube fait toujours 11 caractères,
+ * les autres viennent de Dailymotion (déjà filtrées côté serveur : lecture autorisée en France).
+ * Sur iPhone, les liens YouTube ouvrent directement l'app YouTube.
  */
 window.YTGuard = (() => {
   const KEY = "fdm.blocked", OK_KEY = "fdm.playable", OK_TTL = 12 * 3600e3;
@@ -33,11 +37,49 @@ window.YTGuard = (() => {
     fetch("/api/blocked", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id }) }).catch(() => {});
   }
 
-  /** Adresse du lecteur intégré. */
+  const isDM = (id) => !/^[\w-]{11}$/.test(id);
+  const platform = (id) => isDM(id) ? "Dailymotion" : "YouTube";
+  const watchUrl = (id) => isDM(id) ? `https://www.dailymotion.com/video/${encodeURIComponent(id)}`
+    : `https://www.youtube.com/watch?v=${encodeURIComponent(id)}`;
+  /** Miniature : size = "hq" (480 px) ou "mq" (320 px). */
+  const thumb = (id, size = "hq") => isDM(id) ? `https://www.dailymotion.com/thumbnail/video/${encodeURIComponent(id)}`
+    : `https://i.ytimg.com/vi/${encodeURIComponent(id)}/${size}default.jpg`;
+
+  /** Adresse du lecteur intégré (YouTube ou Dailymotion). */
   function embedUrl(id, opts = {}) {
+    if (isDM(id)) {
+      const p = new URLSearchParams({ autoplay: opts.autoplay ?? "1", mute: opts.mute ?? "0", "queue-enable": "false", "sharing-enable": "false" });
+      return `https://www.dailymotion.com/embed/video/${encodeURIComponent(id)}?${p}`;
+    }
     const p = new URLSearchParams({ playsinline: "1", rel: "0", modestbranding: "1", enablejsapi: "1", origin: location.origin, ...opts });
     return `https://www.youtube.com/embed/${encodeURIComponent(id)}?${p}`;
   }
+
+  // ---- Sur iPhone / iPad : les liens YouTube ouvrent l'app YouTube plutôt qu'une page web ----
+  const iOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  document.addEventListener("click", (e) => {
+    const a = e.target.closest?.("a[href]");
+    if (!iOS || !a || e.defaultPrevented) return;
+    let u;
+    try { u = new URL(a.href); } catch { return; }
+    if (!/(^|\.)youtube\.com$/.test(u.hostname) || !/^\/(watch|results)$/.test(u.pathname)) return;
+    e.preventDefault();
+    location.href = "youtube://www.youtube.com" + u.pathname + u.search;
+    // App absente : on propose la version web (il faut un nouveau tap pour l'ouvrir)
+    setTimeout(() => {
+      if (document.hidden) return;
+      let t = document.getElementById("yt-open-web");
+      if (!t) {
+        t = document.createElement("a"); t.id = "yt-open-web"; t.target = "_blank"; t.rel = "noopener";
+        t.style.cssText = "position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:9999;background:#111;color:#fff;" +
+          "padding:12px 18px;border-radius:999px;font:600 14px system-ui;text-decoration:none;box-shadow:0 6px 24px rgba(0,0,0,.4)";
+        document.body.append(t);
+      }
+      t.href = u.href; t.textContent = "Ouvrir YouTube dans le navigateur ↗"; t.hidden = false;
+      t.onclick = () => { t.hidden = true; };
+      setTimeout(() => { t.hidden = true; }, 6000);
+    }, 1500);
+  }, true);
 
   // Messages du lecteur YouTube -> le bon iframe
   const listeners = new Map(); // contentWindow -> fn(event)
@@ -112,9 +154,9 @@ window.YTGuard = (() => {
   function precheck(ids, onBlocked) {
     if (onBlocked) subscribers.add(onBlocked);
     queue.length = 0;
-    ids.filter(validId).forEach((id) => { if (!queue.includes(id)) queue.push(id); });
+    ids.filter((id) => validId(id) && !isDM(id)).forEach((id) => { if (!queue.includes(id)) queue.push(id); });
     pump();
   }
 
-  return { watch, mark, precheck, embedUrl, isBlocked: (id) => blocked.has(id) };
+  return { watch, mark, precheck, embedUrl, watchUrl, thumb, platform, isDM, isBlocked: (id) => blocked.has(id) };
 })();
