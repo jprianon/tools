@@ -3,7 +3,7 @@ services:
     build: .
     container_name: foot-du-matin
     ports:
-      - "8095:8089"
+      - "127.0.0.1:8095:8089"
     volumes:
       - foot-data:/data
     environment:
