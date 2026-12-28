@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="referrer" content="strict-origin-when-cross-origin">
-<meta name="theme-color" content="#0b0d10">
+<meta name="theme-color" content="#0A1F17">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -14,104 +14,112 @@
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;900&family=Inter:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;900&family=Inter:wght@400;500;600;700&display=swap">
 <style>
-/* Plein écran, fil vertical à défilement magnétique (une vidéo par écran), lecteur YouTube intégré, rail d'actions à droite. */
+/* « Tableau d'affichage » : vert pelouse, panneau de score, vidéo pleine largeur, les matchs suivants en bas.
+   Un écran = un match ; l'écran est rempli de haut en bas. */
 :root {
-  --night: #0b0d10;
-  --panel: rgba(16, 19, 24, 0.72);
-  --fg: #f4f5f2;
-  --muted: #a9b0b8;
-  --floodlight: #ffd84a;
-  --heart: #ff3b5c;
-  --yt: #ff0033;
-  --line: rgba(255, 255, 255, 0.14);
-  --display: "Archivo", "Arial Narrow", system-ui, sans-serif;
+  --pitch: #0A1F17;
+  --board: #04120D;
+  --card: #11291F;
+  --chip: #16322A;
+  --line: #1E3D30;
+  --chalk: #EEF3EC;
+  --muted: #9DB3A6;
+  --lime: #C8F25A;
+  --heart: #FF5A72;
+  --yt: #FF0033;
+  --display: "Big Shoulders Display", "Arial Narrow", system-ui, sans-serif;
   --body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --gut: max(16px, env(safe-area-inset-left, 0px));
   color-scheme: dark;
 }
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; }
-body { background: var(--night); color: var(--fg); font-family: var(--body); overflow: hidden; -webkit-tap-highlight-color: transparent; }
+body { background: var(--pitch); color: var(--chalk); font-family: var(--body); overflow: hidden; -webkit-tap-highlight-color: transparent; }
 a { color: inherit; }
-button { font: inherit; color: inherit; }
-:focus-visible { outline: 2px solid var(--floodlight); outline-offset: 2px; }
+button, select { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--lime); outline-offset: 2px; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
-.app { position: relative; height: 100%; max-width: 560px; margin: 0 auto; }
+.app { position: relative; height: 100%; height: 100dvh; max-width: 560px; margin: 0 auto; display: flex; flex-direction: column; }
 
-.top {
-  position: absolute; z-index: 5; inset: 0 0 auto 0;
-  padding: calc(10px + env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) 18px max(16px, env(safe-area-inset-left, 0px));
-  background: linear-gradient(to bottom, rgba(11,13,16,.92), rgba(11,13,16,.55) 70%, transparent);
-  display: grid; gap: 10px;
-}
-.brand { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
-.brand h1 { margin: 0; white-space: nowrap; font-family: var(--display); font-weight: 900; font-size: 1.35rem; letter-spacing: -0.01em; text-transform: uppercase; }
-.brand h1 span { color: var(--floodlight); }
-.edition { font-size: .78rem; color: var(--muted); text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-.days { display: flex; gap: 18px; font-family: var(--display); font-weight: 700; font-size: .95rem; overflow-x: auto; scrollbar-width: none; }
-.days button { flex: none; background: none; border: 0; padding: 2px 0 6px; color: var(--muted); cursor: pointer; border-bottom: 2px solid transparent; }
-.days button[aria-pressed="true"] { color: var(--fg); border-bottom-color: var(--fg); }
-.chips { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin: 0 calc(-1 * max(16px, env(safe-area-inset-left, 0px))); padding: 0 max(16px, env(safe-area-inset-left, 0px)); }
-.chips::-webkit-scrollbar, .days::-webkit-scrollbar { display: none; }
-.chip { flex: none; border: 1px solid var(--line); background: var(--panel); border-radius: 999px; padding: 6px 12px; font-size: .8rem; font-weight: 600; cursor: pointer; white-space: nowrap; }
-.chip[aria-pressed="true"] { background: var(--fg); color: var(--night); border-color: var(--fg); }
-.chip .n { opacity: .6; margin-left: 4px; font-variant-numeric: tabular-nums; }
+.top { flex: none; padding: calc(10px + env(safe-area-inset-top, 0px)) var(--gut) 10px; display: grid; gap: 10px; background: var(--pitch); border-bottom: 1px solid var(--line); }
+.brand { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.brand h1 { margin: 0; white-space: nowrap; font-family: var(--display); font-weight: 900; font-size: 1.65rem; letter-spacing: .02em; text-transform: uppercase; line-height: 1; }
+.brand h1 span { color: var(--lime); }
+.day { appearance: none; -webkit-appearance: none; height: 38px; padding: 0 34px 0 14px; border-radius: 999px; border: 1px solid rgba(238,243,236,.22); background: var(--pitch) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23EEF3EC' stroke-width='2.4' stroke-linecap='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 12px center / 14px; font-size: .85rem; font-weight: 600; cursor: pointer; }
+.chips { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin: 0 calc(-1 * var(--gut)); padding: 0 var(--gut); }
+.chips::-webkit-scrollbar { display: none; }
+.chip { flex: none; min-height: 34px; border: 1px solid var(--line); background: var(--card); border-radius: 999px; padding: 6px 13px; font-size: .8rem; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.chip[aria-pressed="true"] { background: var(--lime); color: var(--board); border-color: var(--lime); }
+.chip .n { opacity: .65; margin-left: 5px; font-variant-numeric: tabular-nums; }
 
-.feed { height: 100%; overflow-y: auto; scroll-snap-type: y mandatory; overscroll-behavior: contain; scrollbar-width: none; }
+.feed { flex: 1; min-height: 0; overflow-y: auto; scroll-snap-type: y mandatory; overscroll-behavior: contain; scrollbar-width: none; }
 .feed::-webkit-scrollbar { display: none; }
-.slide { position: relative; height: 100%; scroll-snap-align: start; scroll-snap-stop: always; overflow: hidden; display: grid; place-items: center; }
-.slide .bg { position: absolute; inset: -40px; background-size: cover; background-position: center; filter: blur(34px) saturate(1.3) brightness(.45); transform: scale(1.1); }
-.slide .shade { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(to top, rgba(0,0,0,.88) 0%, rgba(0,0,0,.25) 40%, rgba(0,0,0,0) 60%, rgba(0,0,0,.5) 100%); }
+.feed:focus { outline: none; }
+.slide { position: relative; height: 100%; scroll-snap-align: start; scroll-snap-stop: always; overflow: hidden; display: flex; flex-direction: column; gap: 12px; padding: 14px 0 calc(14px + env(safe-area-inset-bottom, 0px)); }
 
-.player { position: relative; z-index: 3; align-self: start; width: 100%; aspect-ratio: 16/9; margin-top: calc(124px + env(safe-area-inset-top, 0px)); background: #000; box-shadow: 0 20px 60px rgba(0,0,0,.6); }
+/* Panneau de score */
+.board { flex: none; margin: 0 var(--gut); background: var(--board); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px 14px; display: grid; gap: 10px; }
+.b-top { display: flex; justify-content: space-between; gap: 10px; font-size: .7rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.b-top .st { color: var(--lime); white-space: nowrap; }
+.b-grid { display: grid; grid-template-columns: minmax(0, 1fr) auto; row-gap: 6px; column-gap: 12px; align-items: center; font-family: var(--display); font-weight: 900; text-transform: uppercase; }
+.tm { font-size: clamp(1.6rem, 8vw, 2.1rem); line-height: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tm.lose { color: var(--muted); }
+.dg { width: 46px; height: 46px; border-radius: 9px; background: var(--chip); display: grid; place-items: center; font-size: 2.2rem; line-height: 1; font-variant-numeric: tabular-nums; }
+.dg.win { background: var(--lime); color: var(--board); }
+
+/* Vidéo */
+.player { position: relative; flex: none; width: 100%; aspect-ratio: 16/9; background: #000; }
 .player iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: #000; }
 .poster { position: absolute; inset: 0; border: 0; padding: 0; background: #000; cursor: pointer; display: block; width: 100%; }
 .poster img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.play { position: absolute; left: 50%; top: 50%; width: 76px; height: 54px; transform: translate(-50%,-50%); border-radius: 16px; background: var(--yt); display: grid; place-items: center; box-shadow: 0 6px 24px rgba(0,0,0,.45); transition: transform .15s ease; }
-.poster:hover .play { transform: translate(-50%,-50%) scale(1.08); }
-.report { position: absolute; top: 100%; left: max(16px, env(safe-area-inset-left, 0px)); margin-top: 8px; background: none; border: 0; color: var(--muted); font-size: .78rem; text-decoration: underline; cursor: pointer; white-space: nowrap; }
-.blocked { position: absolute; inset: 0; display: grid; align-content: center; justify-items: center; gap: 8px; padding: 16px; text-align: center; background: rgba(0,0,0,.82); }
+.play { position: absolute; left: 50%; top: 50%; width: 66px; height: 66px; transform: translate(-50%,-50%); border-radius: 50%; background: rgba(4,18,13,.75); display: grid; place-items: center; transition: transform .15s ease; }
+.play svg { width: 28px; height: 28px; fill: var(--lime); margin-left: 4px; }
+.poster:hover .play { transform: translate(-50%,-50%) scale(1.07); }
+.report { align-self: flex-start; flex: none; background: none; border: 0; color: var(--muted); font-size: .75rem; text-decoration: underline; cursor: pointer; white-space: nowrap; padding: 2px 0 6px; }
+.blocked { position: absolute; inset: 0; display: grid; align-content: center; justify-items: center; gap: 8px; padding: 16px; text-align: center; background: rgba(4,18,13,.94); }
 .blocked .b-t { margin: 0; font-weight: 700; }
 .blocked .b-s { margin: 0; color: var(--muted); font-size: .85rem; }
-.blocked .b-next { margin-top: 6px; background: none; border: 0; color: var(--muted); font: inherit; font-size: .85rem; padding: 6px 10px; cursor: pointer; }
-.blocked .b-go { margin-top: 4px; background: var(--yt); color: #fff; text-decoration: none; font-weight: 700; padding: 10px 18px; border-radius: 999px; }
-.play svg { width: 26px; height: 26px; fill: #fff; margin-left: 4px; }
+.blocked .b-go { margin-top: 4px; background: var(--yt); color: #fff; text-decoration: none; font-weight: 700; padding: 11px 18px; border-radius: 999px; }
+.blocked .b-next { background: none; border: 0; color: var(--muted); font-size: .85rem; padding: 8px 10px; cursor: pointer; }
 
-.info { position: absolute; z-index: 2; left: 0; right: 76px; bottom: 0; padding: 0 0 calc(22px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); display: grid; gap: 8px; min-width: 0; }
-.meta { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-.league { font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; background: var(--floodlight); color: #14120a; padding: 3px 8px; border-radius: 4px; }
-.lang { font-size: .72rem; font-weight: 700; letter-spacing: .06em; border: 1px solid var(--line); padding: 2px 6px; border-radius: 4px; color: var(--muted); }
-.new { font-size: .72rem; font-weight: 700; color: var(--floodlight); }
-.score { font-family: var(--display); font-weight: 900; font-size: 2.6rem; line-height: 1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
-.title { margin: 0; font-family: var(--display); font-weight: 900; font-size: 1.7rem; line-height: 1.1; letter-spacing: -0.01em; text-transform: uppercase; text-wrap: balance; overflow-wrap: anywhere; }
-.title .vs { color: var(--muted); font-weight: 500; padding: 0 .15em; }
-.channel { font-size: .85rem; color: var(--muted); }
-.channel b { color: var(--fg); font-weight: 600; }
-
-.rail { position: absolute; z-index: 4; right: max(10px, env(safe-area-inset-right, 0px)); bottom: calc(26px + env(safe-area-inset-bottom, 0px)); display: grid; gap: 12px; justify-items: center; }
-.act { display: grid; justify-items: center; gap: 4px; background: none; border: 0; cursor: pointer; text-decoration: none; font-size: .72rem; font-weight: 600; }
-.act .ic { width: 44px; height: 44px; border-radius: 50%; background: rgba(255,255,255,.12); display: grid; place-items: center; backdrop-filter: blur(6px); transition: transform .15s ease; }
-.act:active .ic { transform: scale(.9); }
-.act svg { width: 24px; height: 24px; fill: var(--fg); }
+/* Chaîne + actions */
+.bar { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 0 var(--gut); }
+.channel { min-width: 0; font-size: .82rem; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.channel b { color: var(--chalk); font-weight: 600; }
+.acts { display: flex; gap: 6px; flex: none; }
+.act { width: 44px; height: 44px; border-radius: 50%; border: 0; background: var(--chip); display: grid; place-items: center; cursor: pointer; text-decoration: none; }
+.act:active { transform: scale(.92); }
+.act svg { width: 20px; height: 20px; fill: var(--chalk); }
+.act.sound[aria-pressed="false"] { background: var(--lime); }
+.act.sound[aria-pressed="false"] svg { fill: var(--board); }
 .act.like[aria-pressed="true"] svg { fill: var(--heart); }
-.act.like[aria-pressed="true"] .ic { animation: pop .35s ease; }
-.act.sound[aria-pressed="false"] .ic { background: var(--floodlight); }
-.act.sound[aria-pressed="false"] svg { fill: #14120a; }
-@keyframes pop { 50% { transform: scale(1.25); } }
+
+/* Les matchs suivants : remplissent le bas de l'écran */
+.next { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; padding: 4px var(--gut) 0; overflow: hidden;
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 48px), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 48px), transparent); }
+.next h3 { margin: 0; font-size: .7rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.nx { flex: none; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 12px; min-height: 58px; padding: 9px 14px; border-radius: 12px; border: 0; background: var(--card); text-align: left; cursor: pointer; }
+.nx .lg { grid-column: 1 / -1; font-size: .64rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.nx .m { font-family: var(--display); font-weight: 900; font-size: 1.25rem; text-transform: uppercase; line-height: 1.05; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nx .s { font-family: var(--display); font-weight: 900; font-size: 1.25rem; color: var(--lime); font-variant-numeric: tabular-nums; }
+.next .last { margin: auto 0; text-align: center; color: var(--muted); font-size: .9rem; line-height: 1.5; }
+.down { margin: 0 auto; flex: none; display: flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px; border: 0; background: none; color: var(--muted); font-size: .8rem; font-weight: 600; cursor: pointer; }
 
 .nav { position: absolute; z-index: 6; bottom: 50%; display: none; flex-direction: column; gap: 8px; }
 @media (min-width: 900px) and (hover: hover) { .nav { display: flex; left: -64px; } }
-.nav button { width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--line); background: var(--panel); cursor: pointer; font-size: 1.1rem; }
+.nav button { width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--line); background: var(--card); cursor: pointer; font-size: 1.1rem; }
 
-.state { height: 100%; display: grid; place-items: center; text-align: center; padding: 120px 24px 40px; }
-.state h2 { font-family: var(--display); font-weight: 900; font-size: 1.6rem; margin: 0 0 8px; text-transform: uppercase; }
+.state { height: 100%; display: grid; place-items: center; text-align: center; padding: 40px 24px; }
+.state h2 { font-family: var(--display); font-weight: 900; font-size: 2rem; margin: 0 0 8px; text-transform: uppercase; }
 .state p { color: var(--muted); max-width: 34ch; margin: 0 auto; line-height: 1.5; }
-.ball { width: 44px; height: 44px; margin: 0 auto 18px; border-radius: 50%; border: 3px solid var(--fg); border-top-color: var(--floodlight); animation: spin 0.9s linear infinite; }
+.ball { width: 44px; height: 44px; margin: 0 auto 18px; border-radius: 50%; border: 3px solid var(--chalk); border-top-color: var(--lime); animation: spin 0.9s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
-.toast { position: absolute; z-index: 9; left: 50%; bottom: 90px; transform: translateX(-50%); background: var(--fg); color: var(--night); padding: 8px 14px; border-radius: 999px; font-weight: 600; font-size: .85rem; white-space: nowrap; }
+.toast { position: absolute; z-index: 9; left: 50%; bottom: 90px; transform: translateX(-50%); background: var(--chalk); color: var(--board); padding: 8px 14px; border-radius: 999px; font-weight: 600; font-size: .85rem; white-space: nowrap; }
 [hidden] { display: none !important; }
-@media (prefers-reduced-motion: reduce) { .ball, .act.like[aria-pressed="true"] .ic { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .ball { animation: none; } }
 </style>
 </head>
 <body>
@@ -119,9 +127,9 @@ button { font: inherit; color: inherit; }
   <header class="top">
     <div class="brand">
       <h1>Foot <span>du matin</span></h1>
-      <div class="edition" id="edition"></div>
+      <label class="sr" for="day">Soirée</label>
+      <select class="day" id="day"></select>
     </div>
-    <div class="days" id="days" role="group" aria-label="Choisir la soirée"></div>
     <div class="chips" id="chips" role="group" aria-label="Filtrer par compétition"></div>
   </header>
   <div class="nav">
@@ -186,13 +194,9 @@ function state(title, text, spinner) {
 }
 
 function renderDays() {
-  const box = $("days"); box.replaceChildren();
-  days.forEach((d, i) => {
-    const b = el("button", null, dayLabel(d, i));
-    b.type = "button"; b.setAttribute("aria-pressed", String(d === currentDay));
-    b.onclick = () => { if (d !== currentDay) { currentDay = d; league = "Tout"; showDay(); } };
-    box.append(b);
-  });
+  const sel = $("day"); sel.replaceChildren();
+  days.forEach((d, i) => { const o = el("option", null, dayLabel(d, i)); o.value = d; o.selected = d === currentDay; sel.append(o); });
+  sel.onchange = () => { currentDay = sel.value; league = "Tout"; showDay(); };
 }
 
 function renderChips() {
@@ -226,14 +230,14 @@ function startPlayer(slide) {
   f.src = YTGuard.embedUrl(id, { autoplay: "1", mute: soundOn ? "0" : "1" });
   f.allow = "autoplay; encrypted-media; picture-in-picture; fullscreen";
   f.allowFullscreen = true;
-  f.title = slide.querySelector(".title")?.textContent || "Résumé";
+  f.title = "Résumé " + (slide.getAttribute("aria-label") || "");
   box.querySelector(".poster").hidden = true;
   box.append(f);
   if (YTGuard.isDM(id)) { active = { slide, iframe: f }; return; } // Dailymotion : lecture autorisée, vérifiée côté serveur
   const rep = el("button", "report", "Vidéo bloquée ? Ouvrir dans YouTube");
   rep.type = "button";
   rep.onclick = () => { window.YTGuard?.mark(id); stopPlayer(); showBlocked(slide); };
-  box.append(rep);
+  slide.querySelector(".next").prepend(rep);
   active = { slide, iframe: f, rep };
   YTGuard.watch(f, id, () => {
     if (active?.iframe === f) stopPlayer();
@@ -264,9 +268,8 @@ function switchAlt(slide) {
   slide.dataset.id = alt.id; delete slide.dataset.blocked;
   slide.querySelector(".blocked")?.remove();
   const img = slide.querySelector(".poster img"); if (img) img.src = thumb(alt.id);
-  slide.querySelector(".bg").style.backgroundImage = `url("${thumb(alt.id)}")`;
   const ch = slide.querySelector(".channel b"); if (ch) ch.textContent = alt.channel;
-  const yt = slide.querySelector("a.act"); if (yt) { yt.href = ytUrl(alt.id); yt.lastChild.textContent = YTGuard.platform(alt.id); }
+  const yt = slide.querySelector("a.act"); if (yt) { yt.href = ytUrl(alt.id); yt.setAttribute("aria-label", "Ouvrir sur " + YTGuard.platform(alt.id)); }
   return true;
 }
 /* Vérification à l'avance : une vidéo bloquée est remplacée par une autre version du match,
@@ -281,8 +284,7 @@ function onBlockedAhead(id) {
   if (switchAlt(slide)) { if (playing) startPlayer(slide); return; }
   showBlocked(slide);
   const cur = active ? slides.indexOf(active.slide) : Math.round(feed.scrollTop / feed.clientHeight);
-  const end = slides[slides.length - 1];
-  if (slides.indexOf(slide) > cur + 1 && end && end !== slide) feed.insertBefore(slide, end);
+  if (slides.indexOf(slide) > cur + 1) { feed.append(slide); fillNext([...feed.children]); }
 }
 function stopPlayer() {
   if (!active) return;
@@ -300,15 +302,39 @@ function setSound(on) {
   document.querySelectorAll(".act.sound").forEach(b => {
     b.setAttribute("aria-pressed", String(on));
     b.querySelector(".ic").innerHTML = on ? ICON.on : ICON.off;
-    b.querySelector(".lbl").textContent = on ? "Son" : "Muet";
+    b.querySelector(".lbl").textContent = on ? "Couper le son" : "Activer le son";
   });
 }
 
+function scoreOf(v) {
+  const m = /^(\d+)-(\d+)$/.exec(v.score || "");
+  return m ? [+m[1], +m[2]] : null;
+}
 function slideFor(v) {
   const s = el("section", "slide"); s.dataset.id = v.id; s._v = v; if (v.blocked) s.dataset.blocked = "1";
-  const bg = el("div", "bg"); bg.style.backgroundImage = `url("${thumb(v.id)}")`;
-  s.append(bg, el("div", "shade"));
+  s.setAttribute("aria-label", `${v.home} – ${v.away}`);
 
+  // Panneau de score
+  const sc = scoreOf(v);
+  const board = el("div", "board"), top = el("div", "b-top");
+  top.append(el("span", null, v.league || "Foot"), el("span", "st", !seenBefore.has(v.id) ? "● Nouveau" : (v.lang === "fr" ? "Résumé · VF" : "Résumé · VO")));
+  const grid = el("div", "b-grid");
+  const homeT = el("h2", "tm", v.home), awayT = el("span", "tm", v.away);
+  homeT.style.margin = "0";
+  if (sc) {
+    const [h, a] = sc;
+    if (h < a) homeT.classList.add("lose"); if (a < h) awayT.classList.add("lose");
+    grid.append(homeT, el("span", "dg" + (h > a ? " win" : ""), String(h)), awayT, el("span", "dg" + (a > h ? " win" : ""), String(a)));
+    grid.setAttribute("aria-label", `${v.home} ${h}, ${v.away} ${a}`);
+  } else {
+    grid.style.gridTemplateColumns = "1fr";
+    grid.append(homeT, awayT);
+  }
+  homeT.classList.add("title");
+  board.append(top, grid);
+  s.append(board);
+
+  // Vidéo
   const player = el("div", "player");
   const poster = el("button", "poster"); poster.type = "button"; poster.setAttribute("aria-label", `Lire le résumé ${v.home} – ${v.away}`);
   const img = el("img"); img.src = thumb(v.id); img.alt = ""; img.loading = "lazy";
@@ -318,52 +344,63 @@ function slideFor(v) {
   player.append(poster);
   s.append(player);
 
-  const info = el("div", "info"), meta = el("div", "meta");
-  meta.append(el("span", "league", v.league || "Foot"), el("span", "lang", v.lang === "fr" ? "VF" : "VO"));
-  if (!seenBefore.has(v.id)) meta.append(el("span", "new", "● Nouveau"));
-  info.append(meta);
-  // Le match, pas le titre YouTube : « Juventus – Sassuolo » puis le score
-  const t = el("h2", "title");
-  t.append(document.createTextNode(v.home), el("span", "vs", "–"), document.createTextNode(v.away));
-  info.append(t);
-  if (v.score) info.append(el("div", "score", v.score.replace("-", " – ")));
-  const ch = el("div", "channel"); ch.append(el("b", null, v.channel), document.createTextNode(` · ${since(v.published)} · ${fmtViews(v.views)} vues`));
-  info.append(ch);
-  s.append(info);
-
-  const rail = el("div", "rail");
-  const sound = el("button", "act sound"); sound.type = "button"; sound.setAttribute("aria-label", "Activer ou couper le son");
+  // Chaîne + actions
+  const bar = el("div", "bar");
+  const ch = el("div", "channel"); ch.append(el("b", null, v.channel), document.createTextNode(` · ${since(v.published)}`));
+  const acts = el("div", "acts");
+  const sound = el("button", "act sound"); sound.type = "button";
   sound.setAttribute("aria-pressed", String(soundOn));
   const sIc = el("span", "ic"); sIc.innerHTML = soundOn ? ICON.on : ICON.off;
-  sound.append(sIc, el("span", "lbl", soundOn ? "Son" : "Muet"));
+  sound.append(sIc, el("span", "lbl sr", soundOn ? "Couper le son" : "Activer le son"));
   sound.onclick = () => { setSound(!soundOn); if (active?.slide !== s) startPlayer(s); };
-
-  const like = el("button", "act like"); like.type = "button"; like.setAttribute("aria-label", "J'aime");
+  const like = el("button", "act like"); like.type = "button";
   const likeIc = el("span", "ic"); likeIc.innerHTML = ICON.heart;
-  const likeTxt = el("span", null, liked.has(v.id) ? "Aimé" : "J'aime");
+  const likeTxt = el("span", "sr", "J'aime");
   like.append(likeIc, likeTxt); like.setAttribute("aria-pressed", String(liked.has(v.id)));
   like.onclick = () => toggleLike(v.id, like, likeTxt);
   s.addEventListener("dblclick", (e) => { if (!e.target.closest("a,button,.player") && !liked.has(v.id)) toggleLike(v.id, like, likeTxt); });
-
   const yt = el("a", "act"); yt.href = ytUrl(v.id); yt.target = "_blank"; yt.rel = "noopener";
-  const ytIc = el("span", "ic"); ytIc.innerHTML = ICON.yt; yt.append(ytIc, el("span", null, YTGuard.platform(v.id)));
-
-  const share = el("button", "act"); share.type = "button";
-  const shIc = el("span", "ic"); shIc.innerHTML = ICON.share; share.append(shIc, el("span", null, "Partager"));
+  yt.setAttribute("aria-label", "Ouvrir sur " + YTGuard.platform(v.id));
+  const ytIc = el("span", "ic"); ytIc.innerHTML = ICON.yt; yt.append(ytIc);
+  const share = el("button", "act"); share.type = "button"; share.setAttribute("aria-label", "Partager");
+  const shIc = el("span", "ic"); shIc.innerHTML = ICON.share; share.append(shIc);
   share.onclick = async () => {
-    const url = ytUrl(v.id);
+    const url = ytUrl(s.dataset.id);
     try { if (navigator.share) { await navigator.share({ title: `${v.home} – ${v.away}`, url }); return; } } catch { return; }
     try { await navigator.clipboard.writeText(url); toast("Lien copié"); } catch { toast(url); }
   };
-  rail.append(sound, like, yt, share);
-  s.append(rail);
+  acts.append(sound, like, yt, share);
+  bar.append(ch, acts);
+  s.append(bar);
+
+  // Les matchs suivants (remplis par renderFeed, qui connaît l'ordre du fil)
+  s.append(el("div", "next"));
   return s;
+}
+/* Bas de chaque écran : les matchs qui suivent dans le fil, touchables pour y aller */
+function fillNext(slides) {
+  slides.forEach((s, i) => {
+    const box = s.querySelector(".next"); box.replaceChildren();
+    const rest = slides.slice(i + 1);
+    if (!rest.length) {
+      box.append(el("p", "last", "C'est le dernier match de la soirée. Les nouveaux résumés arrivent tout seuls dans la nuit."));
+      return;
+    }
+    box.append(el("h3", null, `À suivre · ${rest.length} match${rest.length > 1 ? "s" : ""}`));
+    rest.slice(0, 8).forEach((t) => {
+      const v = t._v, b = el("button", "nx"); b.type = "button";
+      b.append(el("span", "lg", v.league || "Foot"), el("span", "m", `${v.home} – ${v.away}`));
+      if (v.score) b.append(el("span", "s", v.score.replace("-", "–")));
+      b.onclick = () => t.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+      box.append(b);
+    });
+  });
 }
 
 function toggleLike(id, btn, txt) {
   liked.has(id) ? liked.delete(id) : liked.add(id);
   const on = liked.has(id);
-  btn.setAttribute("aria-pressed", String(on)); txt.textContent = on ? "Aimé" : "J'aime";
+  btn.setAttribute("aria-pressed", String(on)); txt.textContent = on ? "Retirer des favoris" : "J'aime";
   store.set("fdm-liked", [...liked].slice(-500));
 }
 
@@ -374,9 +411,7 @@ function renderFeed() {
   feed.replaceChildren();
   if (!items.length) { state("Rien ici", "Aucun résumé pour ce filtre."); return; }
   items.forEach(v => feed.append(slideFor(v)));
-  const end = el("section", "slide"), w = el("div", "state"), inner = el("div");
-  inner.append(el("h2", null, "C'est tout pour ce matin"), el("p", null, "Les nouveaux résumés arrivent tout seuls dans la nuit. Bonne journée !"));
-  w.append(inner); end.append(w); feed.append(end);
+  fillNext([...feed.children]);
   feed.scrollTo({ top: 0 });
 
   observer?.disconnect();
@@ -401,7 +436,6 @@ function showDay() {
   // Les vidéos lisibles dans l'appli d'abord, celles réservées à YouTube à la fin
   const blocked = (v) => v.blocked || window.YTGuard?.isBlocked(v.id);
   all = (data.days[currentDay] || []).filter(v => validId(v.id) && v.home && v.away).sort((a, b) => blocked(a) - blocked(b));
-  $("edition").textContent = currentDay ? "Soirée du " + fmtDay(currentDay, { weekday: "long", day: "numeric", month: "long" }) : "";
   if (!all.length) { $("chips").replaceChildren(); state("Pas encore de résumés", "Les résumés arrivent dès que les chaînes les publient."); return; }
   renderChips(); renderFeed(); feed.focus({ preventScroll: true });
 }
