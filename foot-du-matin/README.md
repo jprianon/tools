@@ -1,13 +1,18 @@
 # Foot du matin
 
-Une appli foot perso (PWA) :
+Une appli perso (PWA) à la TikTok : un fil vertical avec les résumés des matchs de la veille, une vidéo par écran.
 
-- **Accueil** : les résultats de la veille (Ligue 1, Premier League, LaLiga, Serie A, Bundesliga, coupes d'Europe, Ligue 2, Coupe de France), avec les résumés vidéo en tête. Un appui sur ▶ lance le résumé YouTube **dans l'appli**. On peut changer de jour (J-7 à J+3) et filtrer par compétition. Les scores en direct se rafraîchissent toutes les minutes.
-- **Fiche match** : score, buteurs, résumé vidéo (avec les autres versions FR/EN), faits de match, stats et compos.
-- **Classements** des championnats et de la Ligue des champions, avec les zones (C1, relégation…).
-- **Fil résumés** : l'ancien fil vertical à la TikTok (`/fil.html`).
+- Chaque vidéo est titrée par **son match** (« Juventus – Sassuolo », avec le score), pas par le titre YouTube.
+- **Une vidéo par match** : quand plusieurs chaînes publient le même match, l'appli garde la meilleure version (française d'abord) et garde les autres en secours.
+- On ne garde que les résumés d'un match précis. Les compilations (« tous les buts de la journée »), les archives, les interviews et les autres sports sont écartés.
+- La vidéo se lit **dans l'appli**. Si une chaîne bloque la lecture hors de son site (droits TV, pays), l'appli le repère à l'avance et passe à une autre version du match. Sans autre version, elle affiche « Regarder dans YouTube », qui ouvre l'app YouTube sur iPhone.
+- On peut changer de soirée (7 derniers jours) et filtrer par compétition.
 
-Les scores, classements et fiches viennent de l'API publique d'ESPN. Les résumés sont récupérés toutes les heures sur les chaînes YouTube officielles (Ligue 1, beIN SPORTS, CANAL+, Premier League, LaLiga, Serie A, UEFA…) puis reliés automatiquement au bon match (noms des deux équipes + score). Aucune clé API n'est nécessaire. Les journées sont découpées à l'heure de Paris, et les horaires sont affichés à l'heure de ton téléphone.
+Les résumés sont récupérés toutes les heures :
+- sur les chaînes YouTube officielles (Ligue 1, beIN SPORTS, CANAL+, DAZN France, Premier League, LaLiga, Serie A, UEFA, chaînes de clubs…) ;
+- sur Dailymotion (compte officiel de l'OM).
+
+Aucune clé API n'est nécessaire.
 
 ## Sans Docker (Mac)
 
@@ -71,16 +76,6 @@ docker compose -f docker-compose.vps.yml up -d --build
 
 Si tu as déjà un proxy (Nginx, Traefik…) sur le VPS, n'utilise pas ce fichier : lance `docker compose up -d --build` (port 8095) et fais pointer ton proxy vers `http://127.0.0.1:8095`.
 
-## Scores et classements sur un VPS (clé football-data.org)
-
-ESPN bloque souvent les serveurs hébergés (erreur 403 dans les logs). Dans ce cas, utilise football-data.org, une API officielle et gratuite :
-
-1. Crée un compte gratuit sur https://www.football-data.org/client/register. La clé arrive par e-mail.
-2. Dans le dossier `foot-du-matin`, ajoute la clé au fichier `.env` : `FOOTBALL_DATA_TOKEN=ta_cle`
-3. Relance : `docker compose up -d --build`
-
-Les logs affichent alors `scores : football-data.org`. L'offre gratuite couvre la Ligue 1, la Premier League, la Liga, la Serie A, la Bundesliga et la Ligue des champions (pas la Ligue 2, l'Europa League ni la Coupe de France). Les fiches match y sont plus courtes : score, buteurs et cartons, sans les statistiques.
-
 ## Sur ton téléphone (en local)
 
 Si ton téléphone est sur le même Wi-Fi que l'ordi, ouvre `http://<IP-de-ton-ordi>:8095`, puis « Ajouter à l'écran d'accueil ». L'app s'ouvre alors en plein écran comme une vraie app.
@@ -98,14 +93,12 @@ docker compose up -d --build    # mettre à jour après un git pull
 
 - Fréquence de récupération : `REFRESH_MINUTES` dans `docker-compose.yml` (60 par défaut).
 - Port : change `"8095:8089"` en `"3000:8089"` pour utiliser le port 3000.
-- Chaînes suivies : liste `CHANNELS` dans `fetch_highlights.py`.
-- Compétitions suivies : liste `LEAGUES` dans `football.py` (codes ESPN, ex. `ger.2`, `ned.1`, `por.1`).
-- Surnoms d'équipes pour relier les vidéos : `ALIASES` dans `football.py`.
+- Chaînes suivies : listes `CHANNELS` (YouTube) et `DM_CHANNELS` (Dailymotion) dans `fetch_highlights.py`.
+- Lecture du match dans le titre : `match_of` dans `fetch_highlights.py`.
+- Surnoms d'équipes pour regrouper les versions d'un même match : `ALIASES` dans `server.py`.
 
 ## Limites
 
 - Le son démarre coupé (les navigateurs bloquent la lecture automatique avec le son). Un tap sur « Muet » ou sur la vidéo l'active pour toute la session.
-- Quelques chaînes interdisent la lecture hors de YouTube sur certaines vidéos. Le bouton YouTube les ouvre alors dans l'app YouTube.
-- La compétition est devinée à partir du titre et peut parfois être fausse.
-- Scores et classements dépendent de l'API non officielle d'ESPN : si elle change, l'accueil affiche une erreur avec un bouton « Réessayer », et le fil résumés continue de marcher.
-- Un résumé n'est relié à un match que si son titre cite les deux équipes. Sinon la fiche propose « Chercher sur YouTube ».
+- Quelques chaînes interdisent la lecture hors de YouTube (beIN, LaLiga, et des chaînes étrangères bloquées en France). Sans autre version du match, le bouton ouvre la vidéo dans l'app YouTube.
+- Le match et la compétition sont lus dans le titre de la vidéo. Un résumé dont le titre ne cite pas les deux équipes n'apparaît pas.

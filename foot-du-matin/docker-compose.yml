@@ -8,7 +8,6 @@ services:
       - foot-data:/data
     environment:
       - REFRESH_MINUTES=60
-      - FOOTBALL_DATA_TOKEN=${FOOTBALL_DATA_TOKEN:-}
     restart: unless-stopped
 
 volumes:

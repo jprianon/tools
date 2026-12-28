@@ -1,16 +1,19 @@
-"""Serveur de Foot du matin : sert l'app web, l'API foot (scores, classements, fiches match)
-et met à jour les résumés YouTube en tâche de fond."""
+"""Serveur de Foot du matin : sert le fil vidéo, ses données, et met à jour les résumés en tâche de fond.
+
+Une vidéo par match : quand plusieurs chaînes publient le même match, la meilleure version est
+proposée et les autres servent de secours (si la chaîne bloque la lecture hors de son site).
+"""
 import http.server
 import json
 import os
 import re
 import threading
 import time
+import unicodedata
 import urllib.parse
-from datetime import datetime, timedelta, timezone
+from datetime import datetime
 
 import fetch_highlights
-import football
 
 PORT = int(os.environ.get("PORT", "8089"))
 DATA = os.environ.get("DATA_FILE", "/data/data.json")
@@ -21,8 +24,10 @@ VIDEO_ID = re.compile(r"[\w-]{6,20}")
 _blocked_lock = threading.Lock()
 
 
+# ---------------------------------------------------------------- vidéos bloquées hors YouTube
+
 def load_blocked():
-    """Vidéos que leur chaîne interdit de lire hors de YouTube (signalées par le lecteur)."""
+    """Vidéos que leur chaîne interdit de lire hors de YouTube (repérées par le lecteur)."""
     try:
         with open(BLOCKED_FILE) as f:
             return set(json.load(f))
@@ -42,6 +47,77 @@ def add_blocked(vid):
         os.replace(tmp, BLOCKED_FILE)
 
 
+def is_blocked(v, blocked):
+    return v.get("id") in blocked or v.get("channel") in fetch_highlights.YOUTUBE_ONLY
+
+
+# ---------------------------------------------------------------- une vidéo par match
+
+ALIASES = {"psg": "paris", "om": "marseille", "ol": "lyon", "losc": "lille", "barca": "barcelona",
+           "barcelone": "barcelona", "juve": "juventus", "man": "manchester", "tefece": "toulouse",
+           "spurs": "tottenham", "wolves": "wolverhampton", "atletico": "atletico", "inter": "inter",
+           "bayern": "bayern", "estac": "troyes", "asse": "saint", "rennais": "rennes"}
+FILLER = {"fc", "ac", "as", "sc", "rc", "ogc", "cf", "afc", "ssc", "the", "de", "la", "le", "du", "sg",
+          "stade", "olympique", "real", "sporting", "united", "city", "club"}
+
+
+def team_key(name):
+    s = unicodedata.normalize("NFKD", name or "").encode("ascii", "ignore").decode().lower()
+    words = [w for w in re.split(r"[^a-z0-9]+", s) if w]
+    for w in words:
+        if w in ALIASES:
+            return ALIASES[w]
+    keep = [w for w in words if w not in FILLER]
+    return (keep or words or [""])[0]
+
+
+def rank(v, blocked):
+    return (is_blocked(v, blocked), v.get("lang") != "fr", -(v.get("views") or 0))
+
+
+def feed(blocked):
+    """Les soirées du fichier, réduites à une vidéo par match (avec ses versions de secours)."""
+    try:
+        with open(DATA) as f:
+            data = json.load(f)
+    except FileNotFoundError:
+        return {"days": {}}
+    days = {}
+    for day, vids in data.get("days", {}).items():
+        groups = {}
+        for v in vids:
+            if not v.get("home") or not v.get("away"):  # anciennes données : on relit le titre
+                m = fetch_highlights.match_of(v.get("title", ""))
+                if not m or not fetch_highlights.wanted(v.get("title", ""), v.get("channel", "")):
+                    continue
+                v["home"], v["away"] = m
+            v["blocked"] = is_blocked(v, blocked)
+            key = frozenset((team_key(v["home"]), team_key(v["away"])))
+            groups.setdefault(key, []).append(v)
+        out = []
+        for vs in groups.values():
+            vs.sort(key=lambda v: rank(v, blocked))
+            best = dict(vs[0])
+            best["score"] = best.get("score") or next((x["score"] for x in vs if x.get("score")), "")
+            best["views"] = sum(x.get("views") or 0 for x in vs)
+            best["alts"] = [{"id": x["id"], "channel": x["channel"], "blocked": x["blocked"]} for x in vs[1:4]]
+            out.append(best)
+        if out:
+            days[day] = sorted(out, key=lambda v: (v["blocked"], -v["views"]))
+    return {"days": days, "updatedAt": data.get("updatedAt"), "errors": data.get("errors", [])}
+
+
+def known_video(vid):
+    try:
+        with open(DATA) as f:
+            data = json.load(f)
+    except Exception:
+        return False
+    return any(v.get("id") == vid for day in data.get("days", {}).values() for v in day)
+
+
+# ---------------------------------------------------------------- serveur
+
 def refresher():
     while True:
         try:
@@ -51,10 +127,6 @@ def refresher():
         except Exception as e:
             print(f"[{datetime.now():%Y-%m-%d %H:%M}] échec de la mise à jour : {e}", flush=True)
         time.sleep(REFRESH_MINUTES * 60)
-
-
-def now_iso():
-    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 class Handler(http.server.SimpleHTTPRequestHandler):
@@ -71,59 +143,21 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_GET(self):
-        url = urllib.parse.urlparse(self.path)
-        q = {k: v[0] for k, v in urllib.parse.parse_qs(url.query).items()}
-        try:
-            if url.path == "/data.json":
-                try:
-                    with open(DATA, "rb") as f:
-                        data = json.load(f)
-                except FileNotFoundError:
-                    return self.send_json({"days": {}})
-                blocked = load_blocked()
-                for vids in data.get("days", {}).values():
-                    for v in vids:
-                        v["blocked"] = football.is_blocked(v, blocked)
-                return self.send_json(data)
-
-            if url.path == "/api/blocked":
-                return self.send_json(sorted(load_blocked()))
-
-            if url.path == "/api/leagues":
-                return self.send_json([{"code": c, "name": n, "short": s, "table": t}
-                                       for c, n, s, t in football.LEAGUES])
-
-            if url.path == "/api/matches":
-                day = q.get("date") or (datetime.now(football.PARIS) - timedelta(days=1)).strftime("%Y-%m-%d")
-                if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", day):
-                    return self.send_json({"error": "date invalide"}, 400)
-                leagues, errors = football.matches_for(day)
-                videos = football.load_videos(DATA)
-                blocked = load_blocked()
-                for lg in leagues:
-                    for m in lg["matches"]:
-                        football.attach_highlights(m, videos, blocked)
-                if errors and not leagues and len(errors) >= len(football.LEAGUES):
-                    return self.send_json({"error": "Source des scores injoignable", "details": errors[:3]}, 502)
-                return self.send_json({"date": day, "leagues": leagues, "updatedAt": now_iso()})
-
-            if url.path == "/api/standings":
-                lg = q.get("league", "fra.1")
-                if lg not in football.LEAGUE_NAME:
-                    return self.send_json({"error": "ligue inconnue"}, 400)
-                return self.send_json(football.standings(lg))
-
-            if url.path == "/api/match":
-                lg, eid = q.get("league", ""), q.get("id", "")
-                if lg not in football.LEAGUE_NAME or not re.fullmatch(r"\d+", eid):
-                    return self.send_json({"error": "paramètres invalides"}, 400)
-                m = football.match_detail(lg, eid)
-                return self.send_json(football.attach_highlights(m, football.load_videos(DATA), load_blocked()))
-        except Exception as e:
-            print(f"[{datetime.now():%H:%M}] {url.path} : {e}", flush=True)
-            return self.send_json({"error": "Source des scores injoignable", "details": [str(e)]}, 502)
-
-        if url.path.startswith("/api/"):
+        path = urllib.parse.urlparse(self.path).path
+        if path == "/data.json":
+            try:
+                return self.send_json(feed(load_blocked()))
+            except Exception as e:
+                print(f"[{datetime.now():%H:%M}] /data.json : {e}", flush=True)
+                return self.send_json({"error": "données illisibles"}, 500)
+        if path == "/api/blocked":
+            return self.send_json(sorted(load_blocked()))
+        if path == "/fil.html":  # ancienne adresse du fil (raccourci déjà installé sur le téléphone)
+            self.send_response(301)
+            self.send_header("Location", "/")
+            self.end_headers()
+            return
+        if path.startswith("/api/"):
             return self.send_json({"error": "introuvable"}, 404)
         super().do_GET()
 
@@ -135,7 +169,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             if n <= 0 or n > 200:
                 raise ValueError
             vid = json.loads(self.rfile.read(n)).get("id", "")
-            if not VIDEO_ID.fullmatch(vid) or not football.known_video(DATA, vid):
+            if not VIDEO_ID.fullmatch(vid) or not known_video(vid):
                 raise ValueError
         except Exception:
             return self.send_json({"error": "requête invalide"}, 400)
@@ -155,5 +189,5 @@ class Handler(http.server.SimpleHTTPRequestHandler):
 if __name__ == "__main__":
     os.makedirs(os.path.dirname(os.path.abspath(DATA)), exist_ok=True)
     threading.Thread(target=refresher, daemon=True).start()
-    print(f"Foot du matin : http://localhost:{PORT} (scores : {football.SOURCE})", flush=True)
+    print(f"Foot du matin : http://localhost:{PORT}", flush=True)
     http.server.ThreadingHTTPServer(("", PORT), Handler).serve_forever()
